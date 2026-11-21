@@ -1,0 +1,53 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  host:
+    name: Unit tests and simulator
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install SDL2
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
+      - name: Install PlatformIO
+        run: pip install platformio==6.1.19
+      - name: Unit tests
+        run: pio test -e test
+      - name: Build simulator
+        run: pio run -e sim
+      - name: Render one frame headless
+        env:
+          SDL_VIDEODRIVER: dummy
+          STOPWATCH_SHOT: frame.bmp
+        run: .pio/build/sim/program
+
+  firmware:
+    name: Device firmware
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: platformio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+      - name: Install PlatformIO
+        run: pip install platformio==6.1.19
+      - name: Build firmware
+        run: pio run -e stopwatch
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          if-no-files-found: error
+          path: |
+            .pio/build/stopwatch/firmware.bin
+            .pio/build/stopwatch/bootloader.bin
+            .pio/build/stopwatch/partitions.bin

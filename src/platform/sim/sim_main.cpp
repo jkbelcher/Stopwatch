@@ -1,0 +1,103 @@
+// Desktop simulator entry point (SDL2). Built only by the `sim` environment.
+//
+// Optional environment variables:
+//   STOPWATCH_EFFECT=<n>       start on effect index n
+//   STOPWATCH_SHOT=<file.bmp>  save one frame as a BMP, then exit
+//   STOPWATCH_SHOT_FRAME=<n>   which frame to save (default 90)
+#include <M5GFX.h>
+
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <vector>
+
+#include "app/App.h"
+
+void setup();
+void loop();
+
+namespace {
+
+long envLong(const char* name, long fallback) {
+  const char* value = std::getenv(name);
+  return (value != nullptr && *value != '\0') ? std::strtol(value, nullptr, 10) : fallback;
+}
+
+void put16(std::FILE* f, uint16_t v) {
+  std::fputc(v & 0xFF, f);
+  std::fputc(v >> 8, f);
+}
+
+void put32(std::FILE* f, uint32_t v) {
+  put16(f, v & 0xFFFF);
+  put16(f, v >> 16);
+}
+
+// Writes the canvas as an uncompressed 24-bit BMP.
+bool saveBmp(M5Canvas& canvas, const char* path) {
+  const int w = canvas.width();
+  const int h = canvas.height();
+  const uint32_t rowBytes = (static_cast<uint32_t>(w) * 3 + 3) & ~3u;
+  const uint32_t dataBytes = rowBytes * static_cast<uint32_t>(h);
+
+  std::FILE* f = std::fopen(path, "wb");
+  if (f == nullptr) return false;
+
+  std::fputc('B', f);
+  std::fputc('M', f);
+  put32(f, 54 + dataBytes);
+  put32(f, 0);
+  put32(f, 54);
+  put32(f, 40);
+  put32(f, static_cast<uint32_t>(w));
+  put32(f, static_cast<uint32_t>(h));
+  put16(f, 1);
+  put16(f, 24);
+  put32(f, 0);
+  put32(f, dataBytes);
+  put32(f, 2835);
+  put32(f, 2835);
+  put32(f, 0);
+  put32(f, 0);
+
+  std::vector<uint8_t> row(rowBytes, 0);
+  for (int y = h - 1; y >= 0; --y) {  // BMP rows run bottom to top
+    for (int x = 0; x < w; ++x) {
+      const uint16_t c = canvas.readPixel(x, y);  // RGB565
+      const uint8_t r5 = (c >> 11) & 0x1F, g6 = (c >> 5) & 0x3F, b5 = c & 0x1F;
+      row[x * 3 + 0] = static_cast<uint8_t>((b5 << 3) | (b5 >> 2));
+      row[x * 3 + 1] = static_cast<uint8_t>((g6 << 2) | (g6 >> 4));
+      row[x * 3 + 2] = static_cast<uint8_t>((r5 << 3) | (r5 >> 2));
+    }
+    std::fwrite(row.data(), 1, row.size(), f);
+  }
+  return std::fclose(f) == 0;
+}
+
+int runApp(bool* running) {
+  setup();
+
+  const long startEffect = envLong("STOPWATCH_EFFECT", -1);
+  if (startEffect >= 0) app().selectEffect(static_cast<size_t>(startEffect));
+
+  const char* shotPath = std::getenv("STOPWATCH_SHOT");
+  const long shotFrame = envLong("STOPWATCH_SHOT_FRAME", 90);
+
+  while (*running) {
+    loop();
+    if (shotPath != nullptr && static_cast<long>(app().frameCount()) >= shotFrame) {
+      const bool ok = saveBmp(app().canvas(), shotPath);
+      std::printf("%s %s\n", ok ? "saved" : "FAILED to save", shotPath);
+      std::fflush(stdout);
+      std::_Exit(ok ? 0 : 1);
+    }
+  }
+  return 0;
+}
+
+}  // namespace
+
+int main(int, char**) {
+  // The second argument is the step interval used when paused in a debugger.
+  return lgfx::Panel_sdl::main(runApp, 128);
+}

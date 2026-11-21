@@ -1,0 +1,17 @@
+# PlatformIO build output, downloaded libraries and toolchains
+.pio/
+
+# Simulator screenshots
+shots/
+
+# IDEs
+.idea/
+cmake-build-*/
+CMakeListsPrivate.txt
+.vscode/
+
+# macOS
+.DS_Store
+
+# Local tool settings
+.claude/settings.local.json

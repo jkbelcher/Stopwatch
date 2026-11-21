@@ -1,0 +1,76 @@
+# Stopwatch
+
+Visual-effects firmware for the M5Stack StopWatch, written in C++ and built
+with PlatformIO. The same app also runs in a desktop simulator.
+
+## Commands
+
+| Task | Command |
+|---|---|
+| Run host unit tests | `pio test -e test` |
+| Build the simulator | `pio run -e sim` |
+| Run the simulator | `pio run -e sim -t exec` |
+| Save a simulator frame as an image | `tools/shot.sh <effect-index> [frame]` |
+| Build the firmware | `pio run -e stopwatch` |
+| Flash over USB | `pio run -e stopwatch -t upload` |
+| Serial log | `pio device monitor` |
+
+Flashing writes to a connected watch. Only flash when asked to.
+
+## Checking visual changes
+
+Prefer the simulator over the device. `tools/shot.sh 1` builds the simulator,
+renders effect 1 and writes `shots/effect-1.png`; open that image to see the
+result. The simulator masks the frame to the round panel, so the image shows
+what is actually visible on the watch.
+
+Simulator controls: click or Right arrow for the next effect, Left arrow for
+the previous one.
+
+## Layout
+
+- `src/main.cpp`: `setup()` and `loop()`, shared by device and simulator.
+- `src/app/`: `App` owns the canvas, runs the active effect, handles input.
+- `src/effects/`: one class per effect, plus `registry.cpp` listing them.
+- `src/platform/Platform.h`: the only interface to hardware.
+  - `platform/device/`: the watch, through M5Unified.
+  - `platform/sim/`: an SDL2 window, plus the screenshot option.
+- `lib/fx_core/`: pure logic with no hardware or graphics dependencies.
+- `test/`: host unit tests for `lib/` code.
+
+## Conventions
+
+- Code outside `src/platform/` must not include `M5Unified.h` or call hardware
+  directly. Add a function to `Platform.h` and implement it for both device
+  and simulator.
+- Effects draw with the M5GFX API into the `M5Canvas` they are given and keep
+  no dependency on the display object.
+- Put anything testable without a screen (maths, colour, timing, signal
+  processing) in `lib/` and give it a unit test.
+- To add an effect: create `src/effects/<Name>Effect.h/.cpp` implementing
+  `Effect`, then add it in `src/effects/registry.cpp`.
+- C++17. No exceptions or RTTI in device code. No heap allocation per frame.
+
+## Hardware
+
+M5Stack StopWatch (SKU C152):
+
+- ESP32-S3R8, dual core at 240 MHz, 16 MB flash, 8 MB octal PSRAM
+- 1.75" round AMOLED, 466 x 466, capacitive touch
+- Two buttons (A, B) plus a power button
+- 6-axis motion sensor, real-time clock, vibration motor
+- Microphone, audio codec and speaker
+- 450 mAh battery, USB-C (native USB serial and JTAG)
+
+A full-screen 16-bit frame is about 434 KB, so the canvas lives in PSRAM.
+
+## Build notes
+
+- Device builds use the pioarduino platform (Arduino core 3.x). The stock
+  PlatformIO `espressif32` platform only provides core 2.x.
+- Library versions are pinned in `platformio.ini`. M5GFX is listed before
+  M5Unified on purpose: otherwise M5Unified's own requirement pulls in a
+  second, newer M5GFX.
+- The simulator builds its own 466 x 466 SDL display instead of using
+  M5Unified's desktop mode, which does not know this watch's screen size.
+- The simulator needs SDL2 (`brew install sdl2` on macOS).
