@@ -17,6 +17,8 @@ pio run -e sim -t exec
 ```
 
 Click the window or press the Right arrow for the next effect; Left arrow goes back.
+Effects that use touch, such as Disco Ball, take the mouse as a finger instead,
+so leave them with the arrow keys (buttons A and B on the watch).
 
 Run the unit tests:
 
@@ -63,6 +65,9 @@ tools/shot.sh             save a simulator frame as an image
 1. Create `src/effects/MyEffect.h` and `.cpp` with a class that implements `Effect`.
 2. Add an instance to the list in `src/effects/registry.cpp`.
 3. Run the simulator, or `tools/shot.sh <index>` to capture a frame.
+
+To respond to touch, return `true` from `usesTouch()` and read `FrameInfo::touch`.
+A tap then no longer switches effects while yours is showing.
 
 ## IDE
 

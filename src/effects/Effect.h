@@ -4,11 +4,19 @@
 
 #include <cstdint>
 
-// Timing for the frame being drawn.
+// A finger on the screen, in canvas pixels.
+struct TouchInfo {
+  bool down = false;  // a finger is on the screen
+  int x = 0;          // where, while `down`
+  int y = 0;
+};
+
+// Timing and touch for the frame being drawn.
 struct FrameInfo {
   uint32_t timeMs;  // milliseconds since the app started
   float dt;         // seconds since the previous frame
   uint32_t frame;   // frame counter, starting at 0
+  TouchInfo touch;
 };
 
 // One visual effect. An effect draws a complete frame into the canvas each
@@ -21,6 +29,11 @@ class Effect {
 
   // Short name shown when the effect is selected.
   virtual const char* name() const = 0;
+
+  // Effects that respond to touch return true. While such an effect is active
+  // a tap no longer selects the next effect (the buttons still do), so the
+  // effect can use FrameInfo::touch freely.
+  virtual bool usesTouch() const { return false; }
 
   // Called each time the effect becomes active. Reset animation state here.
   virtual void begin(int width, int height) {

@@ -63,7 +63,8 @@ void App::update() {
   }
 
   const platform::Input input = platform::pollInput();
-  if (input.next) {
+  const bool tapForNext = input.tapped && !effect_->usesTouch();
+  if (input.next || tapForNext) {
     selectEffect(index_ + 1);
   } else if (input.prev) {
     selectEffect(index_ + allEffects().size() - 1);
@@ -74,6 +75,7 @@ void App::update() {
       now - startMs_,
       (now - lastFrameMs_) * 0.001f,
       frame_,
+      {input.touching, input.touchX, input.touchY},
   };
   lastFrameMs_ = now;
 

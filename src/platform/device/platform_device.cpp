@@ -20,9 +20,17 @@ Input pollInput() {
   M5.update();
 
   Input input;
-  const bool tapped = M5.Touch.getCount() > 0 && M5.Touch.getDetail().wasClicked();
-  input.next = tapped || M5.BtnA.wasClicked();
+  input.next = M5.BtnA.wasClicked();
   input.prev = M5.BtnB.wasClicked();
+  if (M5.Touch.getCount() > 0) {
+    // M5Unified holds x and y still until the finger has moved a few pixels
+    // from where it landed, which keeps a resting finger free of jitter.
+    const auto& touch = M5.Touch.getDetail();
+    input.tapped = touch.wasClicked();
+    input.touching = touch.isPressed();
+    input.touchX = touch.x;
+    input.touchY = touch.y;
+  }
   return input;
 }
 

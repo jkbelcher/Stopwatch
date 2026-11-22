@@ -25,7 +25,11 @@ result. The simulator masks the frame to the round panel, so the image shows
 what is actually visible on the watch.
 
 Simulator controls: click or Right arrow for the next effect, Left arrow for
-the previous one.
+the previous one. The mouse stands in for a finger; on an effect that uses
+touch (Disco Ball) clicks go to the effect, so switch with the arrow keys.
+
+`tools/shot.sh` renders without input, so it cannot show touch behaviour. Put
+touch logic in `lib/` and cover it with unit tests instead.
 
 ## Layout
 
@@ -49,6 +53,9 @@ the previous one.
   processing) in `lib/` and give it a unit test.
 - To add an effect: create `src/effects/<Name>Effect.h/.cpp` implementing
   `Effect`, then add it in `src/effects/registry.cpp`.
+- An effect that responds to touch returns true from `usesTouch()` and reads
+  `FrameInfo::touch`. While it is active a tap does not switch effects; the
+  buttons still do.
 - C++17. No exceptions or RTTI in device code. No heap allocation per frame.
 
 ## Hardware

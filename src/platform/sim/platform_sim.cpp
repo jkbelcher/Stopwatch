@@ -93,10 +93,14 @@ Input pollInput() {
   const bool touching = simDisplay().getTouch(&point, 1) > 0;
 
   Input input;
-  const bool clicked = released(touching, touchHeld);
-  const bool right = released(!lgfx::gpio_in(kPinRight), rightHeld);
-  input.next = clicked || right;
+  input.next = released(!lgfx::gpio_in(kPinRight), rightHeld);
   input.prev = released(!lgfx::gpio_in(kPinLeft), leftHeld);
+  input.tapped = released(touching, touchHeld);
+  input.touching = touching;
+  if (touching) {
+    input.touchX = point.x;
+    input.touchY = point.y;
+  }
   return input;
 }
 
