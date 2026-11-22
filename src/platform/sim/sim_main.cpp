@@ -1,7 +1,7 @@
 // Desktop simulator entry point (SDL2). Built only by the `sim` environment.
 //
 // Optional environment variables:
-//   STOPWATCH_EFFECT=<n>       start on effect index n
+//   STOPWATCH_PATTERN=<n>       start on pattern index n
 //   STOPWATCH_SHOT=<file.bmp>  save one frame as a BMP, then exit
 //   STOPWATCH_SHOT_FRAME=<n>   which frame to save (default 90)
 #include <M5GFX.h>
@@ -77,8 +77,8 @@ bool saveBmp(M5Canvas& canvas, const char* path) {
 int runApp(bool* running) {
   setup();
 
-  const long startEffect = envLong("STOPWATCH_EFFECT", -1);
-  if (startEffect >= 0) app().selectEffect(static_cast<size_t>(startEffect));
+  const long startPattern = envLong("STOPWATCH_PATTERN", -1);
+  if (startPattern >= 0) app().selectPattern(static_cast<size_t>(startPattern));
 
   const char* shotPath = std::getenv("STOPWATCH_SHOT");
   const long shotFrame = envLong("STOPWATCH_SHOT_FRAME", 90);

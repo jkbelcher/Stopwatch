@@ -1,11 +1,11 @@
 #include "app/App.h"
 
-#include "effects/registry.h"
+#include "patterns/registry.h"
 #include "platform/Platform.h"
 
 namespace {
 constexpr uint32_t kFrameIntervalMs = 16;  // cap at roughly 60 fps
-constexpr uint32_t kNameShownMs = 1500;    // how long the effect name stays up
+constexpr uint32_t kNameShownMs = 1500;    // how long the pattern name stays up
 }  // namespace
 
 App& app() {
@@ -33,41 +33,41 @@ bool App::begin() {
   startMs_ = platform::millis();
   lastFrameMs_ = startMs_;
   ready_ = true;
-  selectEffect(0);
-  platform::logf("ready: %dx%d, %u effects", w, h, static_cast<unsigned>(allEffects().size()));
+  selectPattern(0);
+  platform::logf("ready: %dx%d, %u patterns", w, h, static_cast<unsigned>(allPatterns().size()));
   return true;
 }
 
-void App::selectEffect(size_t index) {
-  const auto& effects = allEffects();
-  if (!ready_ || effects.empty()) return;
+void App::selectPattern(size_t index) {
+  const auto& patterns = allPatterns();
+  if (!ready_ || patterns.empty()) return;
 
-  index_ = index % effects.size();
-  effect_ = effects[index_];
-  effect_->begin(canvas_.width(), canvas_.height());
+  index_ = index % patterns.size();
+  pattern_ = patterns[index_];
+  pattern_->begin(canvas_.width(), canvas_.height());
   selectedAtMs_ = platform::millis();
-  platform::logf("effect %u: %s", static_cast<unsigned>(index_), effect_->name());
+  platform::logf("pattern %u: %s", static_cast<unsigned>(index_), pattern_->name());
 }
 
-void App::drawEffectName() {
+void App::drawPatternName() {
   canvas_.setFont(&fonts::Font4);
   canvas_.setTextDatum(middle_center);
   canvas_.setTextColor(TFT_WHITE);
-  canvas_.drawString(effect_->name(), canvas_.width() / 2, canvas_.height() * 4 / 5);
+  canvas_.drawString(pattern_->name(), canvas_.width() / 2, canvas_.height() * 4 / 5);
 }
 
 void App::update() {
-  if (!ready_ || effect_ == nullptr) {
+  if (!ready_ || pattern_ == nullptr) {
     platform::delay(50);
     return;
   }
 
   const platform::Input input = platform::pollInput();
-  const bool tapForNext = input.tapped && !effect_->usesTouch();
+  const bool tapForNext = input.tapped && !pattern_->usesTouch();
   if (input.next || tapForNext) {
-    selectEffect(index_ + 1);
+    selectPattern(index_ + 1);
   } else if (input.prev) {
-    selectEffect(index_ + allEffects().size() - 1);
+    selectPattern(index_ + allPatterns().size() - 1);
   }
 
   const uint32_t now = platform::millis();
@@ -79,8 +79,8 @@ void App::update() {
   };
   lastFrameMs_ = now;
 
-  effect_->render(canvas_, info);
-  if (now - selectedAtMs_ < kNameShownMs) drawEffectName();
+  pattern_->render(canvas_, info);
+  if (now - selectedAtMs_ < kNameShownMs) drawPatternName();
   platform::present(canvas_);
   ++frame_;
 

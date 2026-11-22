@@ -1,6 +1,6 @@
 #pragma once
 
-#include "effects/Effect.h"
+#include "patterns/Pattern.h"
 #include "fx/turntable.h"
 #include "fx/vec3.h"
 
@@ -9,9 +9,9 @@
 // to a stop, flick right (the way its front turns) to spin it faster for a
 // while, or flick left for a backspin. Shows flat-shaded 3D drawn with
 // triangles, and light added onto what is already in the canvas.
-class DiscoBallEffect : public Effect {
+class DiscoBallPattern : public Pattern {
  public:
-  DiscoBallEffect();
+  DiscoBallPattern();
 
   const char* name() const override { return "Disco Ball"; }
   bool usesTouch() const override { return true; }

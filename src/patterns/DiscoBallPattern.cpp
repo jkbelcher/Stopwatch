@@ -1,4 +1,4 @@
-#include "effects/DiscoBallEffect.h"
+#include "patterns/DiscoBallPattern.h"
 
 #include <cmath>
 #include <cstdint>
@@ -108,7 +108,7 @@ void addLight4(M5Canvas& canvas, int x, int y, int dx, int dy, Vec3 light) {
 
 }  // namespace
 
-DiscoBallEffect::DiscoBallEffect() : spin_(spinConfig()) {
+DiscoBallPattern::DiscoBallPattern() : spin_(spinConfig()) {
   const float rowHeight = kPi / kRows;
   const float inset = 0.5f * kGrout;  // each tile gives up half of each gap
   int count = 0;
@@ -159,7 +159,7 @@ DiscoBallEffect::DiscoBallEffect() : spin_(spinConfig()) {
   tileCount_ = count;
 }
 
-void DiscoBallEffect::begin(int width, int height) {
+void DiscoBallPattern::begin(int width, int height) {
   const float size = static_cast<float>(width < height ? width : height);
   cx_ = 0.5f * width;
   cy_ = 0.5f * height;
@@ -169,7 +169,7 @@ void DiscoBallEffect::begin(int width, int height) {
   glintCount_ = 0;
 }
 
-void DiscoBallEffect::render(M5Canvas& canvas, const FrameInfo& frame) {
+void DiscoBallPattern::render(M5Canvas& canvas, const FrameInfo& frame) {
   // Sliding a finger sideways by the ball's radius turns the ball's front by
   // a radian, so the mirrors under the finger keep up with it.
   spin_.update(frame.dt, frame.touch.down, frame.touch.x / radius_);
@@ -189,7 +189,7 @@ void DiscoBallEffect::render(M5Canvas& canvas, const FrameInfo& frame) {
 // as spots on the walls behind the ball. The walls are seen as if through a
 // fisheye: a spot's distance from the centre grows with its beam's angle from
 // straight back.
-void DiscoBallEffect::drawSpots(M5Canvas& canvas, const fx::Mat3& view) const {
+void DiscoBallPattern::drawSpots(M5Canvas& canvas, const fx::Mat3& view) const {
   const float reach = kSpotReach * screenRadius_;
   const float nearest = radius_ + 2.0f;  // any nearer and the ball hides it
   const float farthest = screenRadius_;
@@ -225,7 +225,7 @@ void DiscoBallEffect::drawSpots(M5Canvas& canvas, const fx::Mat3& view) const {
 }
 
 // The chain the ball hangs from, down from the top of the screen.
-void DiscoBallEffect::drawChain(M5Canvas& canvas) const {
+void DiscoBallPattern::drawChain(M5Canvas& canvas) const {
   constexpr int kLink = 10;
   const int x = toPixel(cx_);
   const int end = toPixel(cy_ - radius_) + kLink;  // the ball covers the rest
@@ -243,7 +243,7 @@ void DiscoBallEffect::drawChain(M5Canvas& canvas) const {
   }
 }
 
-void DiscoBallEffect::drawBall(M5Canvas& canvas, const fx::Mat3& view) {
+void DiscoBallPattern::drawBall(M5Canvas& canvas, const fx::Mat3& view) {
   const Vec3 towardScene = {0.0f, 0.0f, -1.0f};  // the direction we look in
 
   canvas.fillCircle(toPixel(cx_), toPixel(cy_), toPixel(radius_), toRgb565(kGroutColour));
@@ -309,7 +309,7 @@ void DiscoBallEffect::drawBall(M5Canvas& canvas, const fx::Mat3& view) {
 }
 
 // Keeps the brightest few flashes.
-void DiscoBallEffect::addGlint(const Glint& glint) {
+void DiscoBallPattern::addGlint(const Glint& glint) {
   if (glintCount_ < kMaxGlints) {
     glints_[glintCount_++] = glint;
     return;
@@ -323,7 +323,7 @@ void DiscoBallEffect::addGlint(const Glint& glint) {
 
 // A star over each flashing mirror: long rays up, down and sideways that
 // thin toward their tips, short diagonal ones, and a soft halo.
-void DiscoBallEffect::drawGlints(M5Canvas& canvas) const {
+void DiscoBallPattern::drawGlints(M5Canvas& canvas) const {
   for (int g = 0; g < glintCount_; ++g) {
     const Glint& glint = glints_[g];
     const int x = toPixel(glint.x);

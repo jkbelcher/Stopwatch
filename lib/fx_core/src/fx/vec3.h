@@ -1,5 +1,5 @@
 // 3D vectors and rotations with no hardware or graphics dependencies, for
-// effects that light or project 3D shapes.
+// patterns that light or project 3D shapes.
 #pragma once
 
 #include <cmath>

@@ -5,9 +5,9 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "effects/Effect.h"
+#include "patterns/Pattern.h"
 
-// Owns the off-screen canvas, runs the active effect and handles input.
+// Owns the off-screen canvas, runs the active pattern and handles input.
 // See platform/Platform.h for what "next" and "previous" map to.
 class App {
  public:
@@ -17,16 +17,16 @@ class App {
   // Runs one frame: input, render, present, frame pacing.
   void update();
 
-  void selectEffect(size_t index);
-  size_t effectIndex() const { return index_; }
+  void selectPattern(size_t index);
+  size_t patternIndex() const { return index_; }
   uint32_t frameCount() const { return frame_; }
   M5Canvas& canvas() { return canvas_; }
 
  private:
-  void drawEffectName();
+  void drawPatternName();
 
   M5Canvas canvas_;
-  Effect* effect_ = nullptr;
+  Pattern* pattern_ = nullptr;
   size_t index_ = 0;
   uint32_t frame_ = 0;
   uint32_t startMs_ = 0;

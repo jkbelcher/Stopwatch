@@ -1,4 +1,4 @@
-#include "effects/PlasmaEffect.h"
+#include "patterns/PlasmaPattern.h"
 
 #include <cmath>
 
@@ -8,7 +8,7 @@ namespace {
 constexpr int kCell = 6;  // pixels per grid cell
 }  // namespace
 
-void PlasmaEffect::render(M5Canvas& canvas, const FrameInfo& frame) {
+void PlasmaPattern::render(M5Canvas& canvas, const FrameInfo& frame) {
   const float t = frame.timeMs * 0.001f;
   const int w = canvas.width();
   const int h = canvas.height();

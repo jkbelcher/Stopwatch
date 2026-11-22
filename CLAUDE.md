@@ -1,6 +1,6 @@
 # Stopwatch
 
-Visual-effects firmware for the M5Stack StopWatch, written in C++ and built
+Visual-pattern firmware for the M5Stack StopWatch, written in C++ and built
 with PlatformIO. The same app also runs in a desktop simulator.
 
 ## Commands
@@ -10,7 +10,7 @@ with PlatformIO. The same app also runs in a desktop simulator.
 | Run host unit tests | `pio test -e test` |
 | Build the simulator | `pio run -e sim` |
 | Run the simulator | `pio run -e sim -t exec` |
-| Save a simulator frame as an image | `tools/shot.sh <effect-index> [frame]` |
+| Save a simulator frame as an image | `tools/shot.sh <pattern-index> [frame]` |
 | Build the firmware | `pio run -e stopwatch` |
 | Flash over USB | `pio run -e stopwatch -t upload` |
 | Serial log | `pio device monitor` |
@@ -20,13 +20,13 @@ Flashing writes to a connected watch. Only flash when asked to.
 ## Checking visual changes
 
 Prefer the simulator over the device. `tools/shot.sh 1` builds the simulator,
-renders effect 1 and writes `shots/effect-1.png`; open that image to see the
+renders pattern 1 and writes `shots/pattern-1.png`; open that image to see the
 result. The simulator masks the frame to the round panel, so the image shows
 what is actually visible on the watch.
 
-Simulator controls: click or Right arrow for the next effect, Left arrow for
-the previous one. The mouse stands in for a finger; on an effect that uses
-touch (Disco Ball) clicks go to the effect, so switch with the arrow keys.
+Simulator controls: click or Right arrow for the next pattern, Left arrow for
+the previous one. The mouse stands in for a finger; on a pattern that uses
+touch (Disco Ball) clicks go to the pattern, so switch with the arrow keys.
 
 `tools/shot.sh` renders without input, so it cannot show touch behaviour. Put
 touch logic in `lib/` and cover it with unit tests instead.
@@ -34,8 +34,8 @@ touch logic in `lib/` and cover it with unit tests instead.
 ## Layout
 
 - `src/main.cpp`: `setup()` and `loop()`, shared by device and simulator.
-- `src/app/`: `App` owns the canvas, runs the active effect, handles input.
-- `src/effects/`: one class per effect, plus `registry.cpp` listing them.
+- `src/app/`: `App` owns the canvas, runs the active pattern, handles input.
+- `src/patterns/`: one class per pattern, plus `registry.cpp` listing them.
 - `src/platform/Platform.h`: the only interface to hardware.
   - `platform/device/`: the watch, through M5Unified.
   - `platform/sim/`: an SDL2 window, plus the screenshot option.
@@ -47,14 +47,14 @@ touch logic in `lib/` and cover it with unit tests instead.
 - Code outside `src/platform/` must not include `M5Unified.h` or call hardware
   directly. Add a function to `Platform.h` and implement it for both device
   and simulator.
-- Effects draw with the M5GFX API into the `M5Canvas` they are given and keep
+- Patterns draw with the M5GFX API into the `M5Canvas` they are given and keep
   no dependency on the display object.
 - Put anything testable without a screen (maths, colour, timing, signal
   processing) in `lib/` and give it a unit test.
-- To add an effect: create `src/effects/<Name>Effect.h/.cpp` implementing
-  `Effect`, then add it in `src/effects/registry.cpp`.
-- An effect that responds to touch returns true from `usesTouch()` and reads
-  `FrameInfo::touch`. While it is active a tap does not switch effects; the
+- To add a pattern: create `src/patterns/<Name>Pattern.h/.cpp` implementing
+  `Pattern`, then add it in `src/patterns/registry.cpp`.
+- A pattern that responds to touch returns true from `usesTouch()` and reads
+  `FrameInfo::touch`. While it is active a tap does not switch patterns; the
   buttons still do.
 - C++17. No exceptions or RTTI in device code. No heap allocation per frame.
 

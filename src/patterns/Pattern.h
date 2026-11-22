@@ -19,23 +19,23 @@ struct FrameInfo {
   TouchInfo touch;
 };
 
-// One visual effect. An effect draws a complete frame into the canvas each
+// One visual pattern. A pattern draws a complete frame into the canvas each
 // time render() is called; the app owns the canvas and pushes it to the panel.
 //
 // The panel is round, so anything outside the inscribed circle is not visible.
-class Effect {
+class Pattern {
  public:
-  virtual ~Effect() = default;
+  virtual ~Pattern() = default;
 
-  // Short name shown when the effect is selected.
+  // Short name shown when the pattern is selected.
   virtual const char* name() const = 0;
 
-  // Effects that respond to touch return true. While such an effect is active
-  // a tap no longer selects the next effect (the buttons still do), so the
-  // effect can use FrameInfo::touch freely.
+  // Patterns that respond to touch return true. While such a pattern is active
+  // a tap no longer selects the next pattern (the buttons still do), so the
+  // pattern can use FrameInfo::touch freely.
   virtual bool usesTouch() const { return false; }
 
-  // Called each time the effect becomes active. Reset animation state here.
+  // Called each time the pattern becomes active. Reset animation state here.
   virtual void begin(int width, int height) {
     (void)width;
     (void)height;

@@ -1,4 +1,4 @@
-#include "effects/OrbitsEffect.h"
+#include "patterns/OrbitsPattern.h"
 
 #include <cmath>
 
@@ -9,7 +9,7 @@ constexpr float kTwoPi = 6.28318530718f;
 constexpr int kRings = 5;
 }  // namespace
 
-void OrbitsEffect::render(M5Canvas& canvas, const FrameInfo& frame) {
+void OrbitsPattern::render(M5Canvas& canvas, const FrameInfo& frame) {
   const float t = frame.timeMs * 0.001f;
   const int cx = canvas.width() / 2;
   const int cy = canvas.height() / 2;

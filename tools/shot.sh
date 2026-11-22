@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# Saves one simulator frame as an image, so an effect can be checked without
+# Saves one simulator frame as an image, so a pattern can be checked without
 # watching the window.
 #
-#   tools/shot.sh [effect-index] [frame-number]
+#   tools/shot.sh [pattern-index] [frame-number]
 #
-# Writes shots/effect-<index>.png on macOS, or .bmp where `sips` is missing.
+# Writes shots/pattern-<index>.png on macOS, or .bmp where `sips` is missing.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-effect="${1:-0}"
+pattern="${1:-0}"
 frame="${2:-90}"
-bmp="shots/effect-${effect}.bmp"
+bmp="shots/pattern-${pattern}.bmp"
 
 mkdir -p shots
 pio run -e sim --silent
-STOPWATCH_EFFECT="$effect" STOPWATCH_SHOT="$bmp" STOPWATCH_SHOT_FRAME="$frame" \
+STOPWATCH_PATTERN="$pattern" STOPWATCH_SHOT="$bmp" STOPWATCH_SHOT_FRAME="$frame" \
   .pio/build/sim/program
 
 if command -v sips >/dev/null 2>&1; then
