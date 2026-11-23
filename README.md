@@ -123,3 +123,9 @@ while a pattern that uses it is showing. `VuMeterPattern` is the example;
 In CLion, install the PlatformIO plugin and open this folder; the three
 environments in `platformio.ini` appear as build targets. Any editor works,
 since everything is driven by `pio` on the command line.
+
+## License
+
+[MIT](LICENSE). The libraries the firmware is built with keep their own
+licenses: M5GFX and M5Unified are MIT, the ESP32 Arduino core and ESP-IDF are
+Apache-2.0 and LGPL-2.1, and SDL2 (simulator only) is zlib.
