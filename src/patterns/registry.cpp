@@ -4,6 +4,7 @@
 #include "patterns/DiscoBallPattern.h"
 #include "patterns/OrbitsPattern.h"
 #include "patterns/PlasmaPattern.h"
+#include "patterns/StarFieldPattern.h"
 #include "patterns/VuMeterPattern.h"
 
 const std::vector<Pattern*>& allPatterns() {
@@ -12,6 +13,7 @@ const std::vector<Pattern*>& allPatterns() {
   static DiscoBallPattern discoBall;
   static VuMeterPattern vuMeter;
   static AnalogVuPattern analogVu;
+  static StarFieldPattern starField;
 
   static const std::vector<Pattern*> patterns = {
       &orbits,
@@ -19,6 +21,7 @@ const std::vector<Pattern*>& allPatterns() {
       &discoBall,
       &vuMeter,
       &analogVu,
+      &starField,
   };
   return patterns;
 }
