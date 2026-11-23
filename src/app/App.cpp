@@ -62,9 +62,11 @@ void App::update() {
     return;
   }
 
+  // Only the buttons switch patterns. Touch always goes to the pattern that
+  // is showing, so touching the screen to see whether a pattern reacts never
+  // changes it.
   const platform::Input input = platform::pollInput();
-  const bool tapForNext = input.tapped && !pattern_->usesTouch();
-  if (input.next || tapForNext) {
+  if (input.next) {
     selectPattern(index_ + 1);
   } else if (input.prev) {
     selectPattern(index_ + allPatterns().size() - 1);

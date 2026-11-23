@@ -16,9 +16,10 @@ Run the simulator:
 pio run -e sim -t exec
 ```
 
-Click the window or press the Right arrow for the next pattern; Left arrow goes back.
-Patterns that use touch, such as Disco Ball, take the mouse as a finger instead,
-so leave them with the arrow keys (buttons A and B on the watch).
+Press the Right arrow for the next pattern and the Left arrow for the previous one;
+they stand in for buttons A and B on the watch. The mouse stands in for a finger:
+clicks and drags go to the pattern that is showing (try Disco Ball) and never
+switch patterns.
 
 Run the unit tests:
 
@@ -66,8 +67,8 @@ tools/shot.sh             save a simulator frame as an image
 2. Add an instance to the list in `src/patterns/registry.cpp`.
 3. Run the simulator, or `tools/shot.sh <index>` to capture a frame.
 
-To respond to touch, return `true` from `usesTouch()` and read `FrameInfo::touch`.
-A tap then no longer switches patterns while yours is showing.
+To respond to touch, read `FrameInfo::touch`. Touch never switches patterns (only
+the buttons do), so a pattern can use it freely.
 
 ## IDE
 

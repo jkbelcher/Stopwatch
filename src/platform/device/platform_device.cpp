@@ -26,7 +26,6 @@ Input pollInput() {
     // M5Unified holds x and y still until the finger has moved a few pixels
     // from where it landed, which keeps a resting finger free of jitter.
     const auto& touch = M5.Touch.getDetail();
-    input.tapped = touch.wasClicked();
     input.touching = touch.isPressed();
     input.touchX = touch.x;
     input.touchY = touch.y;

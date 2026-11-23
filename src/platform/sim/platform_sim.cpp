@@ -85,7 +85,6 @@ void begin() { simDisplay().init(); }
 lgfx::LGFX_Device& display() { return simDisplay(); }
 
 Input pollInput() {
-  static bool touchHeld = false;
   static bool leftHeld = false;
   static bool rightHeld = false;
 
@@ -95,7 +94,6 @@ Input pollInput() {
   Input input;
   input.next = released(!lgfx::gpio_in(kPinRight), rightHeld);
   input.prev = released(!lgfx::gpio_in(kPinLeft), leftHeld);
-  input.tapped = released(touching, touchHeld);
   input.touching = touching;
   if (touching) {
     input.touchX = point.x;

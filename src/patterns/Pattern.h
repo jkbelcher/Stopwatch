@@ -23,17 +23,15 @@ struct FrameInfo {
 // time render() is called; the app owns the canvas and pushes it to the panel.
 //
 // The panel is round, so anything outside the inscribed circle is not visible.
+//
+// Touch belongs to the pattern that is showing: read FrameInfo::touch to
+// respond to it. Touch never switches patterns; only the buttons do.
 class Pattern {
  public:
   virtual ~Pattern() = default;
 
   // Short name shown when the pattern is selected.
   virtual const char* name() const = 0;
-
-  // Patterns that respond to touch return true. While such a pattern is active
-  // a tap no longer selects the next pattern (the buttons still do), so the
-  // pattern can use FrameInfo::touch freely.
-  virtual bool usesTouch() const { return false; }
 
   // Called each time the pattern becomes active. Reset animation state here.
   virtual void begin(int width, int height) {

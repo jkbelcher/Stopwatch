@@ -24,9 +24,10 @@ renders pattern 1 and writes `shots/pattern-1.png`; open that image to see the
 result. The simulator masks the frame to the round panel, so the image shows
 what is actually visible on the watch.
 
-Simulator controls: click or Right arrow for the next pattern, Left arrow for
-the previous one. The mouse stands in for a finger; on a pattern that uses
-touch (Disco Ball) clicks go to the pattern, so switch with the arrow keys.
+Simulator controls: Right arrow for the next pattern, Left arrow for the
+previous one (buttons A and B on the watch). The mouse stands in for a finger:
+clicks and drags go to the active pattern (try Disco Ball) and never switch
+patterns.
 
 `tools/shot.sh` renders without input, so it cannot show touch behaviour. Put
 touch logic in `lib/` and cover it with unit tests instead.
@@ -53,9 +54,9 @@ touch logic in `lib/` and cover it with unit tests instead.
   processing) in `lib/` and give it a unit test.
 - To add a pattern: create `src/patterns/<Name>Pattern.h/.cpp` implementing
   `Pattern`, then add it in `src/patterns/registry.cpp`.
-- A pattern that responds to touch returns true from `usesTouch()` and reads
-  `FrameInfo::touch`. While it is active a tap does not switch patterns; the
-  buttons still do.
+- Touch never switches patterns; only the buttons do (the arrow keys in the
+  simulator). People touch the screen to find out whether a pattern reacts, so
+  touch always goes to the active pattern, which reads `FrameInfo::touch`.
 - C++17. No exceptions or RTTI in device code. No heap allocation per frame.
 
 ## Hardware

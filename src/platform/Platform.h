@@ -14,7 +14,6 @@ namespace platform {
 struct Input {
   bool next = false;      // device: button A.                 sim: Right
   bool prev = false;      // device: button B.                 sim: Left
-  bool tapped = false;    // device: a short tap has just ended. sim: a click
   bool touching = false;  // device: a finger is on the screen.  sim: left button held
   int touchX = 0;         // where the finger is, in display pixels, while touching
   int touchY = 0;

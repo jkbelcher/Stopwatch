@@ -14,7 +14,6 @@ class DiscoBallPattern : public Pattern {
   DiscoBallPattern();
 
   const char* name() const override { return "Disco Ball"; }
-  bool usesTouch() const override { return true; }
   void begin(int width, int height) override;
   void render(M5Canvas& canvas, const FrameInfo& frame) override;
 
