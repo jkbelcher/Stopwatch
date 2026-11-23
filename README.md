@@ -109,6 +109,11 @@ tools/requirements.txt    PlatformIO version used by flash.sh and CI
 2. Add an instance to the list in `src/patterns/registry.cpp`.
 3. Run the simulator, or `tools/shot.sh <index>` to capture a frame.
 
+Alternatively, use the skill `/new-pattern` followed by a description of the pattern. The
+skill writes the class and its registry entry,
+puts any testable logic in `lib/` with unit tests, and checks the result with a
+simulator screenshot.
+
 To respond to touch, read `FrameInfo::touch`. Touch never switches patterns (only
 the buttons do), so a pattern can use it freely.
 
