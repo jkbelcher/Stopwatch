@@ -2,6 +2,7 @@
 //
 // Optional environment variables:
 //   STOPWATCH_PATTERN=<n>       start on pattern index n
+//   STOPWATCH_SCREEN=brightness start on the brightness screen
 //   STOPWATCH_SHOT=<file.bmp>  save one frame as a BMP, then exit
 //   STOPWATCH_SHOT_FRAME=<n>   which frame to save (default 90)
 //   STOPWATCH_MIC=real|demo    what patterns that use sound hear: the
@@ -12,6 +13,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <vector>
 
 #include "app/App.h"
@@ -82,6 +84,9 @@ int runApp(bool* running) {
 
   const long startPattern = envLong("STOPWATCH_PATTERN", -1);
   if (startPattern >= 0) app().selectPattern(static_cast<size_t>(startPattern));
+
+  const char* startScreen = std::getenv("STOPWATCH_SCREEN");
+  if (startScreen != nullptr && std::strcmp(startScreen, "brightness") == 0) app().showBrightness();
 
   const char* shotPath = std::getenv("STOPWATCH_SHOT");
   const long shotFrame = envLong("STOPWATCH_SHOT_FRAME", 90);

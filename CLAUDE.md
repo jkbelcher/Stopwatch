@@ -11,6 +11,7 @@ with PlatformIO. The same app also runs in a desktop simulator.
 | Build the simulator | `pio run -e sim` |
 | Run the simulator | `pio run -e sim -t exec` |
 | Save a simulator frame as an image | `tools/shot.sh <pattern-index> [frame]` |
+| Save the brightness screen as an image | `tools/shot.sh brightness` |
 | Build the firmware | `pio run -e stopwatch` |
 | Flash over USB | `pio run -e stopwatch -t upload` |
 | Serial log | `pio device monitor` |
@@ -28,9 +29,13 @@ result. The simulator masks the frame to the round panel, so the image shows
 what is actually visible on the watch.
 
 Simulator controls: Right arrow for the next pattern, Left arrow for the
-previous one (buttons A and B on the watch). The mouse stands in for a finger:
-clicks and drags go to the active pattern (try Disco Ball) and never switch
-patterns.
+previous one (buttons A and B on the watch). Hold the Left arrow for the
+brightness screen, as holding button B, the top right one, does on the watch.
+The mouse stands in for a finger: clicks and drags go to the active pattern
+(try Disco Ball) and never switch patterns.
+
+The simulator window is never dimmed, so the brightness setting only shows on
+the brightness screen itself. It is kept in `.pio/sim-settings.txt`.
 
 `tools/shot.sh` renders without input, so it cannot show touch behaviour. Put
 touch logic in `lib/` and cover it with unit tests instead.
@@ -45,6 +50,7 @@ screenshot shows them reacting and does not depend on the room. Set
 
 - `src/main.cpp`: `setup()` and `loop()`, shared by device and simulator.
 - `src/app/`: `App` owns the canvas, runs the active pattern, handles input.
+  `BrightnessScreen` is the one screen that is not a pattern.
 - `src/patterns/`: one class per pattern, plus `registry.cpp` listing them.
 - `src/platform/Platform.h`: the only interface to hardware.
   - `platform/device/`: the watch, through M5Unified.
@@ -70,6 +76,18 @@ screenshot shows them reacting and does not depend on the room. Set
 - Touch never switches patterns; only the buttons do (the arrow keys in the
   simulator). People touch the screen to find out whether a pattern reacts, so
   touch always goes to the active pattern, which reads `FrameInfo::touch`.
+  The one exception is the brightness screen, which takes touch while it is
+  up.
+- Buttons: a short press of A is the next pattern and of B the previous one.
+  Holding B, the top right button, opens the brightness screen; holding it
+  again or tapping Done closes it. On that screen a short press of B is
+  brighter and of A dimmer. `Platform` only reports whether each button
+  is down. `fx::Button` turns that into clicks and holds, so the watch and
+  the simulator behave the same.
+- Settings that must outlast a power cycle go through `platform::loadSetting`
+  and `saveSetting`. Save when a setting has been chosen, not while it is
+  changing: each save wears the flash. `App` applies the brightness at start
+  and saves it when the brightness screen closes.
 - Sound is shared and only costs power when it is used. `App` owns the one
   `fx::AudioAnalyzer` and runs the microphone only while the active pattern's
   `usesAudio()` returns true. A pattern that reacts to sound overrides
@@ -105,6 +123,13 @@ A full-screen 16-bit frame is about 434 KB, so the canvas lives in PSRAM.
 - The FFT is our own (`fx::Fft`) so that the watch, the simulator and the unit
   tests all run the same code. ESP-DSP has a faster one and comes with the
   Arduino core, but only builds for the watch.
+- Settings live in the flash's NVS partition (0x9000 to 0xDFFF in
+  `default_16MB.csv`), through the Arduino core's `Preferences`. Uploading
+  with `pio` or `flash.sh` writes the bootloader, partition table, boot_app0
+  and firmware around it and leaves it alone, so settings survive a re-flash.
+  They are lost by erasing the flash (`pio run -e stopwatch -t erase`), by
+  writing a single merged image at 0x0 (`firmware.factory.bin`, or restoring
+  M5Stack's own firmware), or by changing the partition table.
 - The simulator needs SDL2 (`brew install sdl2` on macOS).
 - The ESP32 platform needs Python 3.10 to 3.14 and `git` on the PATH. The
   Python that macOS ships is 3.9, so `flash.sh` brings its own: it downloads

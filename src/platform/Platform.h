@@ -12,9 +12,12 @@
 
 namespace platform {
 
+// The buttons are reported as they are, down or up. The app works out clicks
+// and holds from that (fx/button.h), the same way on the watch and in the
+// simulator.
 struct Input {
-  bool next = false;      // device: button A.                 sim: Right
-  bool prev = false;      // device: button B.                 sim: Left
+  bool buttonA = false;   // device: button A is down.          sim: Right is down
+  bool buttonB = false;   // device: button B (top right).      sim: Left is down
   bool touching = false;  // device: a finger is on the screen.  sim: left button held
   int touchX = 0;         // where the finger is, in display pixels, while touching
   int touchY = 0;
@@ -26,11 +29,32 @@ void begin();
 // The physical display, or the simulator window.
 lgfx::LGFX_Device& display();
 
-// Reads input events that happened since the last call. Call once per frame.
+// Reads the buttons and the touch screen as they are now. Call once per frame.
 Input pollInput();
 
 // Copies a finished frame to the display.
 void present(M5Canvas& canvas);
+
+// Sets how bright the panel is, 0 (off) to 255. See fx/brightness.h for the
+// levels the app uses.
+//   device: the AMOLED's own brightness.
+//   sim:    noted in the log; the window is not dimmed, so that screenshots
+//           do not depend on the setting.
+void setBrightness(uint8_t level);
+
+// Settings that outlast a power cycle: small whole numbers, each under a short
+// name (15 characters at most).
+//   device: the flash's settings area (NVS). Flashing new firmware leaves it
+//           alone; erasing the whole flash does not.
+//   sim:    .pio/sim-settings.txt. Not used while saving a screenshot, so
+//           screenshots always show the defaults.
+
+// The saved value, or `fallback` if nothing has been saved under `key`.
+int loadSetting(const char* key, int fallback);
+
+// Saves `value` under `key`. Writing wears the flash a little, so call it when
+// a setting has been chosen, not while it is being changed.
+void saveSetting(const char* key, int value);
 
 // The microphone. Listening costs power, so it only runs between micStart()
 // and micStop(); the app runs it while a pattern that uses sound is showing.

@@ -1,6 +1,7 @@
 // Platform implementation for the real watch. Built only by the `stopwatch`
 // environment.
 #include <M5Unified.h>
+#include <Preferences.h>
 
 #include <cstdarg>
 #include <cstdio>
@@ -21,6 +22,10 @@ constexpr size_t kQueueSamples = 2048;  // sound kept waiting for the app: 128 m
 int16_t micChunks[2][kChunkSamples];
 fx::SampleRing<kQueueSamples> micQueue;
 bool micOn = false;
+
+// Where settings are kept in the flash's settings area (NVS). M5GFX and
+// M5Unified keep their own values there under their own names.
+constexpr char kSettingsNamespace[] = "stopwatch";
 
 // Runs on M5Unified's capture task, so it has to be quick and never wait.
 void onChunkFilled(void*, void* data, size_t length) {
@@ -44,8 +49,8 @@ Input pollInput() {
   M5.update();
 
   Input input;
-  input.next = M5.BtnA.wasClicked();
-  input.prev = M5.BtnB.wasClicked();
+  input.buttonA = M5.BtnA.isPressed();  // already debounced by M5Unified
+  input.buttonB = M5.BtnB.isPressed();
   if (M5.Touch.getCount() > 0) {
     // M5Unified holds x and y still until the finger has moved a few pixels
     // from where it landed, which keeps a resting finger free of jitter.
@@ -58,6 +63,24 @@ Input pollInput() {
 }
 
 void present(M5Canvas& canvas) { canvas.pushSprite(&M5.Display, 0, 0); }
+
+void setBrightness(uint8_t level) { M5.Display.setBrightness(level); }
+
+int loadSetting(const char* key, int fallback) {
+  Preferences settings;
+  if (!settings.begin(kSettingsNamespace, false)) return fallback;
+  const int value = settings.isKey(key) ? settings.getInt(key, fallback) : fallback;
+  settings.end();
+  return value;
+}
+
+void saveSetting(const char* key, int value) {
+  Preferences settings;
+  if (!settings.begin(kSettingsNamespace, false) || settings.putInt(key, value) == 0) {
+    logf("could not save setting %s", key);
+  }
+  settings.end();
+}
 
 bool micStart(uint32_t sampleRate) {
   if (micOn) return true;

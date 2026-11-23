@@ -13,6 +13,9 @@ constexpr uint32_t kAudioSampleRate = 16000;
 // Together they cover far more than a frame's worth of sound.
 constexpr size_t kAudioChunk = 256;
 constexpr int kAudioChunksPerFrame = 8;
+
+// The name the brightness is saved under, as a percentage.
+constexpr char kBrightnessKey[] = "brightness";
 }  // namespace
 
 App& app() {
@@ -24,6 +27,10 @@ bool App::begin() {
   auto& display = platform::display();
   const int w = display.width();
   const int h = display.height();
+
+  savedBrightness_ = fx::clampBrightness(
+      platform::loadSetting(kBrightnessKey, fx::kDefaultBrightnessPercent));
+  applyBrightness(savedBrightness_);
 
   // A full-screen 16-bit canvas is too big for internal RAM on the device,
   // so it lives in PSRAM. On the simulator this is ordinary heap memory.
@@ -82,6 +89,38 @@ void App::hear() {
   }
 }
 
+void App::applyBrightness(int percent) {
+  if (percent == shownBrightness_) return;
+  shownBrightness_ = percent;
+  platform::setBrightness(fx::panelBrightness(percent));
+}
+
+// The pattern waits while the brightness screen is up, so the microphone is
+// switched off until it closes.
+void App::showBrightness() {
+  if (!ready_ || adjusting_) return;
+  adjusting_ = true;
+  setListening(false);
+  brightness_.open(canvas_.width(), canvas_.height(), savedBrightness_);
+  platform::logf("brightness screen open at %d%%", savedBrightness_);
+}
+
+// Saves the level only now, and only if it changed, because every save wears
+// the flash a little.
+void App::closeBrightness() {
+  if (!adjusting_) return;
+  adjusting_ = false;
+
+  const int chosen = brightness_.percent();
+  applyBrightness(chosen);
+  if (chosen != savedBrightness_) {
+    savedBrightness_ = chosen;
+    platform::saveSetting(kBrightnessKey, chosen);
+    platform::logf("brightness saved at %d%%", chosen);
+  }
+  if (pattern_ != nullptr) setListening(pattern_->usesAudio());
+}
+
 // Says why a pattern that uses sound is not reacting to any.
 void App::drawNoMicrophone() {
   canvas_.setFont(&fonts::Font4);
@@ -96,30 +135,42 @@ void App::update() {
     return;
   }
 
-  // Only the buttons switch patterns. Touch always goes to the pattern that
-  // is showing, so touching the screen to see whether a pattern reacts never
-  // changes it.
+  const uint32_t now = platform::millis();
+  const float dt = (now - lastFrameMs_) * 0.001f;
+  lastFrameMs_ = now;
+
   const platform::Input input = platform::pollInput();
-  if (input.next) {
+  const fx::ButtonEvent a = buttonA_.update(dt, input.buttonA);
+  const fx::ButtonEvent b = buttonB_.update(dt, input.buttonB);
+  const TouchInfo touch = {input.touching, input.touchX, input.touchY};
+
+  if (adjusting_) {
+    // Here touch and short presses set the level, and the panel follows.
+    // B, the upper button, is brighter and A is dimmer.
+    const int step = (b == fx::ButtonEvent::Click ? 1 : 0) - (a == fx::ButtonEvent::Click ? 1 : 0);
+    const bool done = brightness_.update(touch, step);
+    applyBrightness(brightness_.percent());
+    if (done || b == fx::ButtonEvent::Hold) closeBrightness();
+  } else if (b == fx::ButtonEvent::Hold) {
+    showBrightness();
+  } else if (a == fx::ButtonEvent::Click) {
+    // Only the buttons switch patterns. Touch always goes to the pattern that
+    // is showing, so touching the screen to see whether a pattern reacts never
+    // changes it.
     selectPattern(index_ + 1);
-  } else if (input.prev) {
+  } else if (b == fx::ButtonEvent::Click) {
     selectPattern(index_ + allPatterns().size() - 1);
   }
 
-  if (listening_) hear();
+  if (adjusting_) {
+    brightness_.render(canvas_);
+  } else {
+    if (listening_) hear();
 
-  const uint32_t now = platform::millis();
-  const FrameInfo info = {
-      now - startMs_,
-      (now - lastFrameMs_) * 0.001f,
-      frame_,
-      {input.touching, input.touchX, input.touchY},
-      audio_,
-  };
-  lastFrameMs_ = now;
-
-  pattern_->render(canvas_, info);
-  if (micMissing_) drawNoMicrophone();
+    const FrameInfo info = {now - startMs_, dt, frame_, touch, audio_};
+    pattern_->render(canvas_, info);
+    if (micMissing_) drawNoMicrophone();
+  }
   platform::present(canvas_);
   ++frame_;
 

@@ -53,6 +53,12 @@ they stand in for buttons A and B on the watch. The mouse stands in for a finger
 clicks and drags go to the pattern that is showing (try Disco Ball) and never
 switch patterns.
 
+Hold the Left arrow for a moment to open the brightness screen, as holding
+button B (top right) does on the watch. Drag round the ring to set the
+level, or press Left (button B) for brighter and Right (button A) for dimmer, then click Done or hold the Left arrow again. The
+watch remembers the level when it is switched off, and when new firmware is
+flashed. The simulator window itself is never dimmed.
+
 Patterns that use sound (try VU Meter) listen through the computer's microphone;
 macOS asks once whether the terminal or IDE that launched the simulator may use
 it, and they hear silence if it may not. To hear a built-in drum loop instead:
@@ -85,13 +91,19 @@ Save a frame of pattern 1 to `shots/pattern-1.png`:
 tools/shot.sh 1
 ```
 
+Save the brightness screen to `shots/brightness.png`:
+
+```bash
+tools/shot.sh brightness
+```
+
 ## Project layout
 
 ```
 flash.sh                  build and flash a watch with nothing installed
 platformio.ini            build environments: stopwatch, sim, test
 src/main.cpp              setup() and loop()
-src/app/                  App: canvas, active pattern, input
+src/app/                  App: canvas, active pattern, input, brightness screen
 src/patterns/             one class per pattern, plus the registry
 src/platform/Platform.h   the only interface to hardware
 src/platform/device/      the watch (M5Unified)

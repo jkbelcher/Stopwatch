@@ -7,7 +7,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <map>
 #include <optional>
+#include <string>
 
 #include "platform/Platform.h"
 #include "platform/sim/demo_beat.h"
@@ -53,11 +55,28 @@ SimDisplay& simDisplay() {
   return instance;
 }
 
-// True once each time `pressed` goes from held to released.
-bool released(bool pressed, bool& wasPressed) {
-  const bool fired = wasPressed && !pressed;
-  wasPressed = pressed;
-  return fired;
+// Settings are kept as "name=value" lines in this file, beside the build
+// output, which git already ignores. The path is relative: the simulator is
+// run from the project folder.
+constexpr char kSettingsPath[] = ".pio/sim-settings.txt";
+
+// Screenshots show the defaults whatever has been saved, and save nothing.
+bool settingsInUse() { return std::getenv("STOPWATCH_SHOT") == nullptr; }
+
+std::map<std::string, int> readSettings() {
+  std::map<std::string, int> settings;
+  std::FILE* f = std::fopen(kSettingsPath, "r");
+  if (f == nullptr) return settings;
+
+  char line[128];
+  while (std::fgets(line, sizeof(line), f) != nullptr) {
+    char* equals = std::strchr(line, '=');
+    if (equals == nullptr) continue;
+    *equals = '\0';
+    settings[line] = static_cast<int>(std::strtol(equals + 1, nullptr, 10));
+  }
+  std::fclose(f);
+  return settings;
 }
 
 // Blacks out everything outside the inscribed circle, so the simulator and
@@ -127,15 +146,12 @@ void begin() { simDisplay().init(); }
 lgfx::LGFX_Device& display() { return simDisplay(); }
 
 Input pollInput() {
-  static bool leftHeld = false;
-  static bool rightHeld = false;
-
   lgfx::touch_point_t point;
   const bool touching = simDisplay().getTouch(&point, 1) > 0;
 
   Input input;
-  input.next = released(!lgfx::gpio_in(kPinRight), rightHeld);
-  input.prev = released(!lgfx::gpio_in(kPinLeft), leftHeld);
+  input.buttonA = !lgfx::gpio_in(kPinRight);
+  input.buttonB = !lgfx::gpio_in(kPinLeft);
   input.touching = touching;
   if (touching) {
     input.touchX = point.x;
@@ -147,6 +163,34 @@ Input pollInput() {
 void present(M5Canvas& canvas) {
   maskToCircle(canvas);
   canvas.pushSprite(&simDisplay(), 0, 0);
+}
+
+void setBrightness(uint8_t level) {
+  static int shown = -1;
+  if (level == shown) return;
+  shown = level;
+  logf("brightness %d of 255", level);
+}
+
+int loadSetting(const char* key, int fallback) {
+  if (!settingsInUse()) return fallback;
+  const auto settings = readSettings();
+  const auto found = settings.find(key);
+  return found != settings.end() ? found->second : fallback;
+}
+
+void saveSetting(const char* key, int value) {
+  if (!settingsInUse()) return;
+  auto settings = readSettings();
+  settings[key] = value;
+
+  std::FILE* f = std::fopen(kSettingsPath, "w");
+  if (f == nullptr) {
+    logf("could not save setting %s to %s", key, kSettingsPath);
+    return;
+  }
+  for (const auto& entry : settings) std::fprintf(f, "%s=%d\n", entry.first.c_str(), entry.second);
+  std::fclose(f);
 }
 
 bool micStart(uint32_t sampleRate) {

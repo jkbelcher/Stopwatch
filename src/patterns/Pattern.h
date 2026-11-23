@@ -41,7 +41,7 @@ class Pattern {
  public:
   virtual ~Pattern() = default;
 
-  // Short name shown when the pattern is selected.
+  // Short name, written to the log when the pattern is selected.
   virtual const char* name() const = 0;
 
   // Whether the pattern wants the microphone on while it is showing.
