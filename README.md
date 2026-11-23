@@ -3,9 +3,41 @@
 Visual-pattern firmware for the [M5Stack StopWatch](https://docs.m5stack.com/en/core/StopWatch),
 with a desktop simulator so patterns can be built and checked without flashing.
 
+## Flash a watch
+
+Nothing has to be installed first: no IDE, no PlatformIO, no Python. Plug the
+watch into a Mac or Linux computer with a USB-C cable that carries data,
+download this repository, open a terminal in its folder and run:
+
+```bash
+./flash.sh
+```
+
+The first run downloads its own build tools (about 700 MB, 6 GB once unpacked),
+builds the firmware and writes it to the watch, which takes a few minutes. Later
+runs take well under a minute. The tools live in `~/.stopwatch-flash` and nothing
+else on the computer changes; `./flash.sh --remove-tools` deletes them again.
+
+If the script cannot find the watch, press the power button once to switch it
+on. If that does not help, put the watch into download mode: hold the power
+button until the green light blinks, then let go. After a flash from download
+mode the screen can stay dark until the power button is pressed once more.
+
+`./flash.sh --build-only` builds without touching a watch, and
+`./flash.sh --port <port>` says which board is the watch when several are
+connected. If the terminal answers "permission denied", run `bash flash.sh`.
+
+The script does not cover Windows; there, set up the requirements below and
+flash with `pio run -e stopwatch -t upload`. To put back the firmware the watch
+shipped with, follow M5Stack's
+[restore guide](https://docs.m5stack.com/en/guide/stopwatch/restore_factory).
+
 ## Requirements
 
-- [PlatformIO Core](https://docs.platformio.org/en/latest/core/installation/) (`pio`)
+Only for working on the code; `./flash.sh` needs none of this.
+
+- [PlatformIO Core](https://docs.platformio.org/en/latest/core/installation/) (`pio`).
+  Building the firmware also needs `git`, and PlatformIO running on Python 3.10 or newer.
 - SDL2 for the simulator: `brew install sdl2` on macOS, `apt install libsdl2-dev` on Debian/Ubuntu
 
 ## Quick start
@@ -56,6 +88,7 @@ tools/shot.sh 1
 ## Project layout
 
 ```
+flash.sh                  build and flash a watch with nothing installed
 platformio.ini            build environments: stopwatch, sim, test
 src/main.cpp              setup() and loop()
 src/app/                  App: canvas, active pattern, input
@@ -66,6 +99,7 @@ src/platform/sim/         desktop simulator (SDL2)
 lib/fx_core/              hardware-free logic, unit-tested on the host
 test/                     host unit tests
 tools/shot.sh             save a simulator frame as an image
+tools/requirements.txt    PlatformIO version used by flash.sh and CI
 .github/workflows/        CI: tests, simulator, firmware build
 ```
 

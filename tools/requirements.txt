@@ -1,0 +1,3 @@
+# PlatformIO Core, as installed by flash.sh and by CI.
+# platformio.ini says which ESP32 platform release goes with this version.
+platformio==6.1.19

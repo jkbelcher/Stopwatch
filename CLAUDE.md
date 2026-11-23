@@ -14,8 +14,11 @@ with PlatformIO. The same app also runs in a desktop simulator.
 | Build the firmware | `pio run -e stopwatch` |
 | Flash over USB | `pio run -e stopwatch -t upload` |
 | Serial log | `pio device monitor` |
+| Build and flash with nothing installed | `./flash.sh` |
+| The same build, without flashing | `./flash.sh --build-only` |
 
-Flashing writes to a connected watch. Only flash when asked to.
+Flashing writes to a connected watch, whether through `pio` or `./flash.sh`.
+Only flash when asked to.
 
 ## Checking visual changes
 
@@ -49,6 +52,9 @@ screenshot shows them reacting and does not depend on the room. Set
     stand-in for the microphone.
 - `lib/fx_core/`: pure logic with no hardware or graphics dependencies.
 - `test/`: host unit tests for `lib/` code.
+- `flash.sh`: builds and flashes for someone with nothing installed.
+- `tools/`: `shot.sh` for screenshots, and `requirements.txt`, the PlatformIO
+  version that `flash.sh` and CI install.
 
 ## Conventions
 
@@ -100,3 +106,11 @@ A full-screen 16-bit frame is about 434 KB, so the canvas lives in PSRAM.
   tests all run the same code. ESP-DSP has a faster one and comes with the
   Arduino core, but only builds for the watch.
 - The simulator needs SDL2 (`brew install sdl2` on macOS).
+- The ESP32 platform needs Python 3.10 to 3.14 and `git` on the PATH. The
+  Python that macOS ships is 3.9, so `flash.sh` brings its own: it downloads
+  uv, Python, PlatformIO and the ESP32 toolchain into `~/.stopwatch-flash` and
+  builds with those. CI builds the firmware through it.
+- `flash.sh` never uses `~/.platformio`. The ESP32 platform deletes the `penv`
+  folder there whenever a different Python version runs it, which would break
+  an installed PlatformIO. To try the script as a clean machine would, run it
+  with `HOME` set to an empty folder.

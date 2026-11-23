@@ -16,7 +16,7 @@ jobs:
       - name: Install SDL2
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
       - name: Install PlatformIO
-        run: pip install platformio==6.1.19
+        run: pip install -r tools/requirements.txt
       - name: Unit tests
         run: pio test -e test
       - name: Build simulator
@@ -27,22 +27,21 @@ jobs:
           STOPWATCH_SHOT: frame.bmp
         run: .pio/build/sim/program
 
+  # Builds through flash.sh, the command for people with nothing installed, so
+  # that every push proves it still works from a clean machine.
   firmware:
     name: Device firmware
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      - name: Check the shell scripts
+        run: shellcheck --severity=warning flash.sh tools/shot.sh
       - uses: actions/cache@v4
         with:
-          path: ~/.platformio
-          key: platformio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
-      - name: Install PlatformIO
-        run: pip install platformio==6.1.19
+          path: ~/.stopwatch-flash
+          key: flash-tools-${{ runner.os }}-${{ hashFiles('flash.sh', 'tools/requirements.txt', 'platformio.ini') }}
       - name: Build firmware
-        run: pio run -e stopwatch
+        run: ./flash.sh --build-only
       - uses: actions/upload-artifact@v4
         with:
           name: firmware
