@@ -1,5 +1,6 @@
 #include "patterns/registry.h"
 
+#include "patterns/AnalogVuPattern.h"
 #include "patterns/DiscoBallPattern.h"
 #include "patterns/OrbitsPattern.h"
 #include "patterns/PlasmaPattern.h"
@@ -10,12 +11,14 @@ const std::vector<Pattern*>& allPatterns() {
   static PlasmaPattern plasma;
   static DiscoBallPattern discoBall;
   static VuMeterPattern vuMeter;
+  static AnalogVuPattern analogVu;
 
   static const std::vector<Pattern*> patterns = {
       &orbits,
       &plasma,
       &discoBall,
       &vuMeter,
+      &analogVu,
   };
   return patterns;
 }

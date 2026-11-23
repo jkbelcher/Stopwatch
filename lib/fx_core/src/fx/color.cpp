@@ -12,6 +12,14 @@ uint8_t toByte(float v) { return static_cast<uint8_t>(std::lround(clamp01(v) * 2
 
 }  // namespace
 
+Rgb mix(Rgb a, Rgb b, float t) {
+  const float k = clamp01(t);
+  const auto channel = [k](uint8_t from, uint8_t to) {
+    return static_cast<uint8_t>(std::lround(from + (to - from) * k));
+  };
+  return {channel(a.r, b.r), channel(a.g, b.g), channel(a.b, b.b)};
+}
+
 uint16_t hsv565(float hue, float saturation, float value) {
   const float h = (hue - std::floor(hue)) * 6.0f;  // 0..6
   const float s = clamp01(saturation);
