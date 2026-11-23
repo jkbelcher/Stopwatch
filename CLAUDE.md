@@ -29,7 +29,7 @@ result. The simulator masks the frame to the round panel, so the image shows
 what is actually visible on the watch.
 
 Simulator controls: Right arrow for the next pattern, Left arrow for the
-previous one (buttons A and B on the watch). Hold the Left arrow for the
+previous one (buttons B and A on the watch). Hold the Right arrow for the
 brightness screen, as holding button B, the top right one, does on the watch.
 The mouse stands in for a finger: clicks and drags go to the active pattern
 (try Disco Ball) and never switch patterns.
@@ -78,7 +78,7 @@ screenshot shows them reacting and does not depend on the room. Set
   touch always goes to the active pattern, which reads `FrameInfo::touch`.
   The one exception is the brightness screen, which takes touch while it is
   up.
-- Buttons: a short press of A is the next pattern and of B the previous one.
+- Buttons: a short press of B is the next pattern and of A the previous one.
   Holding B, the top right button, opens the brightness screen; holding it
   again or tapping Done closes it. On that screen a short press of B is
   brighter and of A dimmer. `Platform` only reports whether each button

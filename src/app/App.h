@@ -14,8 +14,8 @@
 // Owns the off-screen canvas, runs the active pattern and handles input.
 //
 // Buttons (see platform/Platform.h for the simulator's keys):
-//   A, short press        next pattern
-//   B, short press        previous pattern
+//   B, short press        next pattern
+//   A, short press        previous pattern
 //   B, press and hold     the brightness screen, and back again
 // On the brightness screen a short press of B is brighter and of A dimmer.
 // The pattern waits while that screen is up and carries on afterwards.

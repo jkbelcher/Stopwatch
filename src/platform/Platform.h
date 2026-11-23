@@ -16,8 +16,8 @@ namespace platform {
 // and holds from that (fx/button.h), the same way on the watch and in the
 // simulator.
 struct Input {
-  bool buttonA = false;   // device: button A is down.          sim: Right is down
-  bool buttonB = false;   // device: button B (top right).      sim: Left is down
+  bool buttonA = false;   // device: button A is down.          sim: Left is down
+  bool buttonB = false;   // device: button B (top right).      sim: Right is down
   bool touching = false;  // device: a finger is on the screen.  sim: left button held
   int touchX = 0;         // where the finger is, in display pixels, while touching
   int touchY = 0;

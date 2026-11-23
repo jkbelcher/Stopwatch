@@ -49,13 +49,13 @@ pio run -e sim -t exec
 ```
 
 Press the Right arrow for the next pattern and the Left arrow for the previous one;
-they stand in for buttons A and B on the watch. The mouse stands in for a finger:
+they stand in for buttons B and A on the watch. The mouse stands in for a finger:
 clicks and drags go to the pattern that is showing (try Disco Ball) and never
 switch patterns.
 
-Hold the Left arrow for a moment to open the brightness screen, as holding
+Hold the Right arrow for a moment to open the brightness screen, as holding
 button B (top right) does on the watch. Drag round the ring to set the
-level, or press Left (button B) for brighter and Right (button A) for dimmer, then click Done or hold the Left arrow again. The
+level, or press Right (button B) for brighter and Left (button A) for dimmer, then click Done or hold the Right arrow again. The
 watch remembers the level when it is switched off, and when new firmware is
 flashed. The simulator window itself is never dimmed.
 

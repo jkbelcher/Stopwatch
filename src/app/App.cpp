@@ -153,12 +153,12 @@ void App::update() {
     if (done || b == fx::ButtonEvent::Hold) closeBrightness();
   } else if (b == fx::ButtonEvent::Hold) {
     showBrightness();
-  } else if (a == fx::ButtonEvent::Click) {
+  } else if (b == fx::ButtonEvent::Click) {
     // Only the buttons switch patterns. Touch always goes to the pattern that
     // is showing, so touching the screen to see whether a pattern reacts never
     // changes it.
     selectPattern(index_ + 1);
-  } else if (b == fx::ButtonEvent::Click) {
+  } else if (a == fx::ButtonEvent::Click) {
     selectPattern(index_ + allPatterns().size() - 1);
   }
 

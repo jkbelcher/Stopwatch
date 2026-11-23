@@ -150,8 +150,8 @@ Input pollInput() {
   const bool touching = simDisplay().getTouch(&point, 1) > 0;
 
   Input input;
-  input.buttonA = !lgfx::gpio_in(kPinRight);
-  input.buttonB = !lgfx::gpio_in(kPinLeft);
+  input.buttonA = !lgfx::gpio_in(kPinLeft);
+  input.buttonB = !lgfx::gpio_in(kPinRight);
   input.touching = touching;
   if (touching) {
     input.touchX = point.x;
