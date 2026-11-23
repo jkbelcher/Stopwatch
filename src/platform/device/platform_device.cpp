@@ -5,7 +5,31 @@
 #include <cstdarg>
 #include <cstdio>
 
+#include "fx/sample_ring.h"
 #include "platform/Platform.h"
+
+namespace {
+
+// M5Unified captures sound on a task of its own, into buffers it is lent. It
+// is lent the two chunks below. As each one fills, onChunkFilled() moves its
+// samples into a queue for the app and lends the chunk straight back, so the
+// task always has the other chunk to carry on into and capture has no gaps,
+// however long the app spends on a frame.
+constexpr size_t kChunkSamples = 256;   // 16 ms at 16 kHz
+constexpr size_t kQueueSamples = 2048;  // sound kept waiting for the app: 128 ms
+
+int16_t micChunks[2][kChunkSamples];
+fx::SampleRing<kQueueSamples> micQueue;
+bool micOn = false;
+
+// Runs on M5Unified's capture task, so it has to be quick and never wait.
+void onChunkFilled(void*, void* data, size_t length) {
+  auto* chunk = static_cast<int16_t*>(data);
+  micQueue.write(chunk, length);  // dropped if the app has fallen far behind
+  M5.Mic.record(chunk, length);   // at the rate capture is already running at
+}
+
+}  // namespace
 
 namespace platform {
 
@@ -34,6 +58,35 @@ Input pollInput() {
 }
 
 void present(M5Canvas& canvas) { canvas.pushSprite(&M5.Display, 0, 0); }
+
+bool micStart(uint32_t sampleRate) {
+  if (micOn) return true;
+  if (!M5.Mic.isEnabled()) return false;
+
+  micQueue.clear();
+  M5.Mic.setBufferReleaseCallback(nullptr, onChunkFilled);
+  // The first request wakes the audio codec and starts the capture task. The
+  // codec then takes about a second to settle, and gives silence until it has.
+  for (auto& chunk : micChunks) {
+    if (!M5.Mic.record(chunk, kChunkSamples, sampleRate)) {
+      M5.Mic.end();
+      return false;
+    }
+  }
+  micOn = true;
+  return true;
+}
+
+void micStop() {
+  if (!micOn) return;
+  // Stops the capture task and I2S, and puts the codec's input back to sleep.
+  M5.Mic.end();
+  micOn = false;
+}
+
+size_t micRead(int16_t* samples, size_t maxSamples) {
+  return micOn ? micQueue.read(samples, maxSamples) : 0;
+}
 
 uint32_t millis() { return M5.millis(); }
 

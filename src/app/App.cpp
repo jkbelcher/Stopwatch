@@ -6,6 +6,14 @@
 namespace {
 constexpr uint32_t kFrameIntervalMs = 16;  // cap at roughly 60 fps
 constexpr uint32_t kNameShownMs = 1500;    // how long the pattern name stays up
+
+// Sound is captured at the rate the watch's audio codec is set up for. It
+// gives patterns frequencies up to 8 kHz.
+constexpr uint32_t kAudioSampleRate = 16000;
+// Samples taken from the microphone at a time, and how many lots a frame.
+// Together they cover far more than a frame's worth of sound.
+constexpr size_t kAudioChunk = 256;
+constexpr int kAudioChunksPerFrame = 8;
 }  // namespace
 
 App& app() {
@@ -44,9 +52,36 @@ void App::selectPattern(size_t index) {
 
   index_ = index % patterns.size();
   pattern_ = patterns[index_];
+  platform::logf("pattern %u: %s", static_cast<unsigned>(index_), pattern_->name());
+  setListening(pattern_->usesAudio());
   pattern_->begin(canvas_.width(), canvas_.height());
   selectedAtMs_ = platform::millis();
-  platform::logf("pattern %u: %s", static_cast<unsigned>(index_), pattern_->name());
+}
+
+// Runs the microphone only while the active pattern uses sound, since
+// listening costs power. Patterns that don't use it are left with silence.
+void App::setListening(bool wanted) {
+  if (wanted && !listening_) {
+    audio_.reset(kAudioSampleRate);
+    listening_ = platform::micStart(kAudioSampleRate);
+    platform::logf(listening_ ? "microphone on" : "microphone would not start");
+  } else if (!wanted && listening_) {
+    platform::micStop();
+    audio_.reset(kAudioSampleRate);
+    listening_ = false;
+    platform::logf("microphone off");
+  }
+  micMissing_ = wanted && !listening_;
+}
+
+// Passes on what the microphone has captured since the last frame.
+void App::hear() {
+  int16_t samples[kAudioChunk];
+  for (int i = 0; i < kAudioChunksPerFrame; ++i) {
+    const size_t count = platform::micRead(samples, kAudioChunk);
+    if (count == 0) break;
+    audio_.push(samples, count);
+  }
 }
 
 void App::drawPatternName() {
@@ -54,6 +89,14 @@ void App::drawPatternName() {
   canvas_.setTextDatum(middle_center);
   canvas_.setTextColor(TFT_WHITE);
   canvas_.drawString(pattern_->name(), canvas_.width() / 2, canvas_.height() * 4 / 5);
+}
+
+// Says why a pattern that uses sound is not reacting to any.
+void App::drawNoMicrophone() {
+  canvas_.setFont(&fonts::Font4);
+  canvas_.setTextDatum(middle_center);
+  canvas_.setTextColor(TFT_WHITE, TFT_BLACK);
+  canvas_.drawString("No microphone", canvas_.width() / 2, canvas_.height() / 2);
 }
 
 void App::update() {
@@ -72,16 +115,20 @@ void App::update() {
     selectPattern(index_ + allPatterns().size() - 1);
   }
 
+  if (listening_) hear();
+
   const uint32_t now = platform::millis();
   const FrameInfo info = {
       now - startMs_,
       (now - lastFrameMs_) * 0.001f,
       frame_,
       {input.touching, input.touchX, input.touchY},
+      audio_,
   };
   lastFrameMs_ = now;
 
   pattern_->render(canvas_, info);
+  if (micMissing_) drawNoMicrophone();
   if (now - selectedAtMs_ < kNameShownMs) drawPatternName();
   platform::present(canvas_);
   ++frame_;

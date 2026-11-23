@@ -21,6 +21,14 @@ they stand in for buttons A and B on the watch. The mouse stands in for a finger
 clicks and drags go to the pattern that is showing (try Disco Ball) and never
 switch patterns.
 
+Patterns that use sound (try VU Meter) listen through the computer's microphone;
+macOS asks once whether the terminal or IDE that launched the simulator may use
+it, and they hear silence if it may not. To hear a built-in drum loop instead:
+
+```bash
+STOPWATCH_MIC=demo pio run -e sim -t exec
+```
+
 Run the unit tests:
 
 ```bash
@@ -69,6 +77,12 @@ tools/shot.sh             save a simulator frame as an image
 
 To respond to touch, read `FrameInfo::touch`. Touch never switches patterns (only
 the buttons do), so a pattern can use it freely.
+
+To respond to sound, override `usesAudio()` to return true and read
+`FrameInfo::audio`, which gives the loudness, the spectrum and the power in any
+band of frequencies (see `lib/fx_core/src/fx/audio.h`). The microphone only runs
+while a pattern that uses it is showing. `VuMeterPattern` is the example;
+`tools/shot.sh` plays it a drum loop so that its screenshot has something to show.
 
 ## IDE
 

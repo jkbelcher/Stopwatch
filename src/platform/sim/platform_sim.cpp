@@ -1,12 +1,16 @@
 // Platform implementation for the desktop simulator. Built only by the `sim`
 // environment.
-#include <M5GFX.h>
+#include <M5GFX.h>  // also brings in SDL
 
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <optional>
 
 #include "platform/Platform.h"
+#include "platform/sim/demo_beat.h"
 
 namespace {
 
@@ -76,6 +80,44 @@ void maskToCircle(M5Canvas& canvas) {
   }
 }
 
+// The simulator's microphone is the computer's, through SDL, or else the drum
+// loop in DemoBeat. At most one of these two is in use at a time.
+SDL_AudioDeviceID micDevice = 0;
+std::optional<DemoBeat> demoBeat;
+uint32_t micRate = 0;
+uint64_t demoStartedUs = 0;
+uint64_t demoSamplesPlayed = 0;
+
+// True if the drum loop should stand in for the microphone: when asked for
+// with STOPWATCH_MIC=demo, and unless told otherwise when saving a screenshot,
+// so that screenshots don't depend on what the room sounds like.
+bool wantDemoBeat() {
+  const char* choice = std::getenv("STOPWATCH_MIC");
+  if (choice != nullptr && *choice != '\0') return std::strcmp(choice, "demo") == 0;
+  return std::getenv("STOPWATCH_SHOT") != nullptr;
+}
+
+bool openMicrophone(uint32_t sampleRate) {
+  if (SDL_WasInit(SDL_INIT_AUDIO) == 0 && SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) return false;
+
+  SDL_AudioSpec want;
+  SDL_zero(want);
+  want.freq = static_cast<int>(sampleRate);
+  want.format = AUDIO_S16SYS;
+  want.channels = 1;
+  want.samples = 256;
+  // With no callback, SDL queues what it captures until micRead() takes it.
+  // No changes to the format are allowed, so SDL converts from whatever the
+  // microphone provides.
+  micDevice = SDL_OpenAudioDevice(nullptr, SDL_TRUE, &want, nullptr, 0);
+  if (micDevice == 0) return false;
+  SDL_PauseAudioDevice(micDevice, 0);
+  return true;
+}
+
+// The most sound kept waiting for the app: a quarter of a second.
+uint32_t backlogLimit() { return micRate / 4; }
+
 }  // namespace
 
 namespace platform {
@@ -105,6 +147,54 @@ Input pollInput() {
 void present(M5Canvas& canvas) {
   maskToCircle(canvas);
   canvas.pushSprite(&simDisplay(), 0, 0);
+}
+
+bool micStart(uint32_t sampleRate) {
+  micStop();
+  micRate = sampleRate;
+
+  if (!wantDemoBeat()) {
+    if (openMicrophone(sampleRate)) return true;
+    logf("no microphone to listen to (%s), so playing the demo beat", SDL_GetError());
+  }
+  demoBeat.emplace(sampleRate);
+  demoStartedUs = lgfx::micros();
+  demoSamplesPlayed = 0;
+  return true;
+}
+
+void micStop() {
+  if (micDevice != 0) {
+    SDL_CloseAudioDevice(micDevice);
+    micDevice = 0;
+  }
+  demoBeat.reset();
+}
+
+size_t micRead(int16_t* samples, size_t maxSamples) {
+  if (micDevice != 0) {
+    if (SDL_GetQueuedAudioSize(micDevice) > backlogLimit() * sizeof(int16_t)) {
+      SDL_ClearQueuedAudio(micDevice);  // the app fell behind: start again from now
+    }
+    const uint32_t bytes = SDL_DequeueAudio(
+        micDevice, samples, static_cast<uint32_t>(maxSamples * sizeof(int16_t)));
+    return bytes / sizeof(int16_t);
+  }
+
+  if (demoBeat) {
+    // Hands over as much of the loop as a microphone would have heard by now.
+    const uint64_t due = (lgfx::micros() - demoStartedUs) * micRate / 1000000u;
+    uint64_t owed = due - demoSamplesPlayed;
+    if (owed > backlogLimit()) {  // the app fell behind: skip what it missed
+      owed = backlogLimit();
+      demoSamplesPlayed = due - owed;
+    }
+    const size_t count = owed < maxSamples ? static_cast<size_t>(owed) : maxSamples;
+    for (size_t i = 0; i < count; ++i) samples[i] = demoBeat->next();
+    demoSamplesPlayed += count;
+    return count;
+  }
+  return 0;
 }
 
 uint32_t millis() { return static_cast<uint32_t>(lgfx::millis()); }

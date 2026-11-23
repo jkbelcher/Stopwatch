@@ -4,6 +4,9 @@
 //   STOPWATCH_PATTERN=<n>       start on pattern index n
 //   STOPWATCH_SHOT=<file.bmp>  save one frame as a BMP, then exit
 //   STOPWATCH_SHOT_FRAME=<n>   which frame to save (default 90)
+//   STOPWATCH_MIC=real|demo    what patterns that use sound hear: the
+//                              computer's microphone, or a built-in drum loop.
+//                              Default: real, or demo when saving a frame.
 #include <M5GFX.h>
 
 #include <cstdint>

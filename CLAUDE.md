@@ -32,6 +32,12 @@ patterns.
 `tools/shot.sh` renders without input, so it cannot show touch behaviour. Put
 touch logic in `lib/` and cover it with unit tests instead.
 
+Patterns that use sound (try VU Meter) hear the computer's microphone in the
+simulator; macOS asks once whether the terminal or IDE that launched it may
+listen. `tools/shot.sh` plays them a built-in drum loop instead, so a
+screenshot shows them reacting and does not depend on the room. Set
+`STOPWATCH_MIC=demo` to get the drum loop in a normal run too.
+
 ## Layout
 
 - `src/main.cpp`: `setup()` and `loop()`, shared by device and simulator.
@@ -39,7 +45,8 @@ touch logic in `lib/` and cover it with unit tests instead.
 - `src/patterns/`: one class per pattern, plus `registry.cpp` listing them.
 - `src/platform/Platform.h`: the only interface to hardware.
   - `platform/device/`: the watch, through M5Unified.
-  - `platform/sim/`: an SDL2 window, plus the screenshot option.
+  - `platform/sim/`: an SDL2 window, plus the screenshot option and a
+    stand-in for the microphone.
 - `lib/fx_core/`: pure logic with no hardware or graphics dependencies.
 - `test/`: host unit tests for `lib/` code.
 
@@ -57,6 +64,12 @@ touch logic in `lib/` and cover it with unit tests instead.
 - Touch never switches patterns; only the buttons do (the arrow keys in the
   simulator). People touch the screen to find out whether a pattern reacts, so
   touch always goes to the active pattern, which reads `FrameInfo::touch`.
+- Sound is shared and only costs power when it is used. `App` owns the one
+  `fx::AudioAnalyzer` and runs the microphone only while the active pattern's
+  `usesAudio()` returns true. A pattern that reacts to sound overrides
+  `usesAudio()` and reads `FrameInfo::audio`: loudness, spectrum, frequency
+  bands. Each of those is worked out only when a pattern asks for it. Don't
+  capture or measure sound anywhere else.
 - C++17. No exceptions or RTTI in device code. No heap allocation per frame.
 
 ## Hardware
@@ -81,4 +94,9 @@ A full-screen 16-bit frame is about 434 KB, so the canvas lives in PSRAM.
   second, newer M5GFX.
 - The simulator builds its own 466 x 466 SDL display instead of using
   M5Unified's desktop mode, which does not know this watch's screen size.
+- Sound is captured through M5Unified's `M5.Mic` at 16 kHz, the rate it sets
+  the watch's ES8311 codec up for. That gives patterns frequencies up to 8 kHz.
+- The FFT is our own (`fx::Fft`) so that the watch, the simulator and the unit
+  tests all run the same code. ESP-DSP has a faster one and comes with the
+  Arduino core, but only builds for the watch.
 - The simulator needs SDL2 (`brew install sdl2` on macOS).

@@ -4,6 +4,10 @@
 
 #include <cstdint>
 
+namespace fx {
+class AudioAnalyzer;  // fx/audio.h
+}
+
 // A finger on the screen, in canvas pixels.
 struct TouchInfo {
   bool down = false;  // a finger is on the screen
@@ -11,12 +15,15 @@ struct TouchInfo {
   int y = 0;
 };
 
-// Timing and touch for the frame being drawn.
+// Timing, touch and sound for the frame being drawn.
 struct FrameInfo {
   uint32_t timeMs;  // milliseconds since the app started
   float dt;         // seconds since the previous frame
   uint32_t frame;   // frame counter, starting at 0
   TouchInfo touch;
+  // What the microphone hears: loudness, spectrum, frequency bands. It is
+  // silence unless the pattern's usesAudio() returns true.
+  const fx::AudioAnalyzer& audio;
 };
 
 // One visual pattern. A pattern draws a complete frame into the canvas each
@@ -26,12 +33,19 @@ struct FrameInfo {
 //
 // Touch belongs to the pattern that is showing: read FrameInfo::touch to
 // respond to it. Touch never switches patterns; only the buttons do.
+//
+// A pattern that reacts to sound returns true from usesAudio() and reads
+// FrameInfo::audio. The microphone only runs while such a pattern is showing,
+// and each measurement is only worked out if the pattern asks for it.
 class Pattern {
  public:
   virtual ~Pattern() = default;
 
   // Short name shown when the pattern is selected.
   virtual const char* name() const = 0;
+
+  // Whether the pattern wants the microphone on while it is showing.
+  virtual bool usesAudio() const { return false; }
 
   // Called each time the pattern becomes active. Reset animation state here.
   virtual void begin(int width, int height) {

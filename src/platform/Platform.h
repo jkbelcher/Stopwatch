@@ -7,6 +7,7 @@
 
 #include <M5GFX.h>
 
+#include <cstddef>
 #include <cstdint>
 
 namespace platform {
@@ -30,6 +31,24 @@ Input pollInput();
 
 // Copies a finished frame to the display.
 void present(M5Canvas& canvas);
+
+// The microphone. Listening costs power, so it only runs between micStart()
+// and micStop(); the app runs it while a pattern that uses sound is showing.
+//   device: the watch's microphone.
+//   sim:    the computer's microphone, or a built-in drum loop (see sim_main.cpp).
+
+// Starts capturing mono sound at `sampleRate` Hz. Returns false if there is no
+// microphone or it will not start. Can take a tenth of a second.
+bool micStart(uint32_t sampleRate);
+
+// Stops capturing and powers the microphone down. Does nothing if it is off.
+void micStop();
+
+// Copies out sound captured since the last call, oldest first: up to
+// `maxSamples` signed 16-bit samples. Returns how many, which is 0 when none
+// are waiting. Never blocks. Sound left unread for more than a moment is
+// dropped rather than piling up.
+size_t micRead(int16_t* samples, size_t maxSamples);
 
 uint32_t millis();
 void delay(uint32_t ms);
