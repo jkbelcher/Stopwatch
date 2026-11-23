@@ -27,7 +27,6 @@ class App {
   M5Canvas& canvas() { return canvas_; }
 
  private:
-  void drawPatternName();
   void drawNoMicrophone();
   void setListening(bool wanted);
   void hear();
@@ -41,7 +40,6 @@ class App {
   uint32_t frame_ = 0;
   uint32_t startMs_ = 0;
   uint32_t lastFrameMs_ = 0;
-  uint32_t selectedAtMs_ = 0;
   bool ready_ = false;
 };
 

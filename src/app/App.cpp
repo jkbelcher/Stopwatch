@@ -5,7 +5,6 @@
 
 namespace {
 constexpr uint32_t kFrameIntervalMs = 16;  // cap at roughly 60 fps
-constexpr uint32_t kNameShownMs = 1500;    // how long the pattern name stays up
 
 // Sound is captured at the rate the watch's audio codec is set up for. It
 // gives patterns frequencies up to 8 kHz.
@@ -55,7 +54,6 @@ void App::selectPattern(size_t index) {
   platform::logf("pattern %u: %s", static_cast<unsigned>(index_), pattern_->name());
   setListening(pattern_->usesAudio());
   pattern_->begin(canvas_.width(), canvas_.height());
-  selectedAtMs_ = platform::millis();
 }
 
 // Runs the microphone only while the active pattern uses sound, since
@@ -82,13 +80,6 @@ void App::hear() {
     if (count == 0) break;
     audio_.push(samples, count);
   }
-}
-
-void App::drawPatternName() {
-  canvas_.setFont(&fonts::Font4);
-  canvas_.setTextDatum(middle_center);
-  canvas_.setTextColor(TFT_WHITE);
-  canvas_.drawString(pattern_->name(), canvas_.width() / 2, canvas_.height() * 4 / 5);
 }
 
 // Says why a pattern that uses sound is not reacting to any.
@@ -129,7 +120,6 @@ void App::update() {
 
   pattern_->render(canvas_, info);
   if (micMissing_) drawNoMicrophone();
-  if (now - selectedAtMs_ < kNameShownMs) drawPatternName();
   platform::present(canvas_);
   ++frame_;
 
