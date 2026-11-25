@@ -12,6 +12,7 @@ with PlatformIO. The same app also runs in a desktop simulator.
 | Run the simulator | `pio run -e sim -t exec` |
 | Save a simulator frame as an image | `tools/shot.sh <pattern-index> [frame]` |
 | Save the brightness screen as an image | `tools/shot.sh brightness` |
+| Save the name screen as an image | `tools/shot.sh name` |
 | Build the firmware | `pio run -e stopwatch` |
 | Flash over USB | `pio run -e stopwatch -t upload` |
 | Serial log | `pio device monitor` |
@@ -32,13 +33,20 @@ Simulator controls: Right arrow for the next pattern, Left arrow for the
 previous one (buttons B and A on the watch). Hold the Right arrow for the
 brightness screen, as holding button B, the top right one, does on the watch.
 The mouse stands in for a finger: clicks and drags go to the active pattern
-(try Disco Ball) and never switch patterns.
+(try Disco Ball) and never switch patterns. On a Name pattern (try Name
+Plinko) a click opens the name screen: click the keys to type, then press
+Right (button B) to save or Left (button A) to cancel.
 
 The simulator window is never dimmed, so the brightness setting only shows on
-the brightness screen itself. It is kept in `.pio/sim-settings.txt`.
+the brightness screen itself. It is kept in `.pio/sim-settings.txt`, as is
+the name.
 
 `tools/shot.sh` renders without input, so it cannot show touch behaviour. Put
 touch logic in `lib/` and cover it with unit tests instead.
+
+Screenshots ignore saved settings, so Name patterns show the default name,
+"Name". Set `STOPWATCH_NAME=<text>` to see another, and `STOPWATCH_TYPE=<text>`
+with `tools/shot.sh name` to see the name screen with that typed on it.
 
 Patterns that use sound (try VU Meter) hear the computer's microphone in the
 simulator; macOS asks once whether the terminal or IDE that launched it may
@@ -50,8 +58,10 @@ screenshot shows them reacting and does not depend on the room. Set
 
 - `src/main.cpp`: `setup()` and `loop()`, shared by device and simulator.
 - `src/app/`: `App` owns the canvas, runs the active pattern, handles input.
-  `BrightnessScreen` is the one screen that is not a pattern.
+  `BrightnessScreen` and `NameEditScreen` are the screens that are not
+  patterns.
 - `src/patterns/`: one class per pattern, plus `registry.cpp` listing them.
+  `NamePattern.h` is the base class of the Name patterns.
 - `src/platform/Platform.h`: the only interface to hardware.
   - `platform/device/`: the watch, through M5Unified.
   - `platform/sim/`: an SDL2 window, plus the screenshot option and a
@@ -76,8 +86,17 @@ screenshot shows them reacting and does not depend on the room. Set
 - Touch never switches patterns; only the buttons do (the arrow keys in the
   simulator). People touch the screen to find out whether a pattern reacts, so
   touch always goes to the active pattern, which reads `FrameInfo::touch`.
-  The one exception is the brightness screen, which takes touch while it is
-  up.
+  The exceptions are the brightness screen, which takes touch while it is
+  up, and the Name patterns.
+- Name patterns show the user's name as part of the animation. They derive
+  from `NamePattern` and read `FrameInfo::name`. There is one name for all of
+  them: `App` owns it, loads it at start and saves it when a new one is typed
+  in. A tap on any Name pattern opens the name screen, so a Name pattern
+  cannot use taps for anything else. The screen opens empty; B saves what has
+  been typed, or changes nothing if that is nothing, and A cancels. After a
+  save `App` calls the pattern's `begin()` again. The name is at most
+  `fx::kMaxNameLength` (12) printable ASCII characters and never empty; until
+  one is typed it is `fx::kDefaultName`.
 - Buttons: a short press of B is the next pattern and of A the previous one.
   Holding B, the top right button, opens the brightness screen; holding it
   again or tapping Done closes it. On that screen a short press of B is
@@ -85,8 +104,9 @@ screenshot shows them reacting and does not depend on the room. Set
   is down. `fx::Button` turns that into clicks and holds, so the watch and
   the simulator behave the same.
 - Settings that must outlast a power cycle go through `platform::loadSetting`
-  and `saveSetting`. Save when a setting has been chosen, not while it is
-  changing: each save wears the flash. `App` applies the brightness at start
+  and `saveSetting`, or `loadText` and `saveText` for text. Save when a
+  setting has been chosen, not while it is changing: each save wears the
+  flash. `App` applies the brightness at start
   and saves it when the brightness screen closes.
 - Sound is shared and only costs power when it is used. `App` owns the one
   `fx::AudioAnalyzer` and runs the microphone only while the active pattern's

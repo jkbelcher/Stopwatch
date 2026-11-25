@@ -59,6 +59,13 @@ level, or press Right (button B) for brighter and Left (button A) for dimmer, th
 watch remembers the level when it is switched off, and when new firmware is
 flashed. The simulator window itself is never dimmed.
 
+Name patterns (try Name Plinko) show a name, "Name" until one is typed in.
+Click one to open the name screen, click the keys to type a name of up to 12
+characters, then press Right (button B) to save it or Left (button A) to
+cancel. On the watch that is a tap on the screen, then buttons B and A. The
+name is remembered like the brightness, and every Name pattern shows the same
+one.
+
 Patterns that use sound (try VU Meter) listen through the computer's microphone;
 macOS asks once whether the terminal or IDE that launched the simulator may use
 it, and they hear silence if it may not. To hear a built-in drum loop instead:
@@ -97,13 +104,19 @@ Save the brightness screen to `shots/brightness.png`:
 tools/shot.sh brightness
 ```
 
+Save the name screen to `shots/name.png`:
+
+```bash
+tools/shot.sh name
+```
+
 ## Project layout
 
 ```
 flash.sh                  build and flash a watch with nothing installed
 platformio.ini            build environments: stopwatch, sim, test
 src/main.cpp              setup() and loop()
-src/app/                  App: canvas, active pattern, input, brightness screen
+src/app/                  App: canvas, active pattern, input, brightness and name screens
 src/patterns/             one class per pattern, plus the registry
 src/platform/Platform.h   the only interface to hardware
 src/platform/device/      the watch (M5Unified)
@@ -128,6 +141,10 @@ simulator screenshot.
 
 To respond to touch, read `FrameInfo::touch`. Touch never switches patterns (only
 the buttons do), so a pattern can use it freely.
+
+To show the user's name, derive from `NamePattern` instead of `Pattern` and
+draw `FrameInfo::name`. A tap on such a pattern opens the screen for changing
+the name, so it cannot use taps itself. `NamePlinkoPattern` is the example.
 
 To respond to sound, override `usesAudio()` to return true and read
 `FrameInfo::audio`, which gives the loudness, the spectrum and the power in any

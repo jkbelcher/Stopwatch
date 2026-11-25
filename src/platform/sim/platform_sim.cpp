@@ -63,20 +63,35 @@ constexpr char kSettingsPath[] = ".pio/sim-settings.txt";
 // Screenshots show the defaults whatever has been saved, and save nothing.
 bool settingsInUse() { return std::getenv("STOPWATCH_SHOT") == nullptr; }
 
-std::map<std::string, int> readSettings() {
-  std::map<std::string, int> settings;
+// Every value is kept as text; a number is read out of its text when asked for.
+std::map<std::string, std::string> readSettings() {
+  std::map<std::string, std::string> settings;
   std::FILE* f = std::fopen(kSettingsPath, "r");
   if (f == nullptr) return settings;
 
   char line[128];
   while (std::fgets(line, sizeof(line), f) != nullptr) {
+    line[std::strcspn(line, "\r\n")] = '\0';
     char* equals = std::strchr(line, '=');
     if (equals == nullptr) continue;
     *equals = '\0';
-    settings[line] = static_cast<int>(std::strtol(equals + 1, nullptr, 10));
+    settings[line] = equals + 1;
   }
   std::fclose(f);
   return settings;
+}
+
+void writeSetting(const char* key, const std::string& value) {
+  auto settings = readSettings();
+  settings[key] = value;
+
+  std::FILE* f = std::fopen(kSettingsPath, "w");
+  if (f == nullptr) {
+    platform::logf("could not save setting %s to %s", key, kSettingsPath);
+    return;
+  }
+  for (const auto& entry : settings) std::fprintf(f, "%s=%s\n", entry.first.c_str(), entry.second.c_str());
+  std::fclose(f);
 }
 
 // Blacks out everything outside the inscribed circle, so the simulator and
@@ -176,21 +191,28 @@ int loadSetting(const char* key, int fallback) {
   if (!settingsInUse()) return fallback;
   const auto settings = readSettings();
   const auto found = settings.find(key);
-  return found != settings.end() ? found->second : fallback;
+  if (found == settings.end()) return fallback;
+  return static_cast<int>(std::strtol(found->second.c_str(), nullptr, 10));
 }
 
 void saveSetting(const char* key, int value) {
-  if (!settingsInUse()) return;
-  auto settings = readSettings();
-  settings[key] = value;
+  if (settingsInUse()) writeSetting(key, std::to_string(value));
+}
 
-  std::FILE* f = std::fopen(kSettingsPath, "w");
-  if (f == nullptr) {
-    logf("could not save setting %s to %s", key, kSettingsPath);
-    return;
-  }
-  for (const auto& entry : settings) std::fprintf(f, "%s=%d\n", entry.first.c_str(), entry.second);
-  std::fclose(f);
+bool loadText(const char* key, char* out, size_t size) {
+  if (size == 0) return false;
+  out[0] = '\0';
+  if (!settingsInUse()) return false;
+
+  const auto settings = readSettings();
+  const auto found = settings.find(key);
+  if (found == settings.end() || found->second.empty() || found->second.size() >= size) return false;
+  std::memcpy(out, found->second.c_str(), found->second.size() + 1);
+  return true;
+}
+
+void saveText(const char* key, const char* text) {
+  if (settingsInUse()) writeSetting(key, text);
 }
 
 bool micStart(uint32_t sampleRate) {

@@ -24,6 +24,9 @@ struct FrameInfo {
   // What the microphone hears: loudness, spectrum, frequency bands. It is
   // silence unless the pattern's usesAudio() returns true.
   const fx::AudioAnalyzer& audio;
+  // The user's name, which the Name patterns show (patterns/NamePattern.h).
+  // Never empty.
+  const char* name;
 };
 
 // One visual pattern. A pattern draws a complete frame into the canvas each
@@ -37,6 +40,10 @@ struct FrameInfo {
 // A pattern that reacts to sound returns true from usesAudio() and reads
 // FrameInfo::audio. The microphone only runs while such a pattern is showing,
 // and each measurement is only worked out if the pattern asks for it.
+//
+// A pattern that shows the user's name derives from NamePattern instead
+// (patterns/NamePattern.h). On those a tap opens the screen for changing the
+// name.
 class Pattern {
  public:
   virtual ~Pattern() = default;
@@ -46,6 +53,10 @@ class Pattern {
 
   // Whether the pattern wants the microphone on while it is showing.
   virtual bool usesAudio() const { return false; }
+
+  // Whether this is a Name pattern. Derive from NamePattern rather than
+  // overriding this.
+  virtual bool usesName() const { return false; }
 
   // Called each time the pattern becomes active. Reset animation state here.
   virtual void begin(int width, int height) {

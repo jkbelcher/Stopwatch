@@ -82,6 +82,32 @@ void saveSetting(const char* key, int value) {
   settings.end();
 }
 
+bool loadText(const char* key, char* out, size_t size) {
+  if (size == 0) return false;
+  out[0] = '\0';
+
+  Preferences settings;
+  if (!settings.begin(kSettingsNamespace, false)) return false;
+  // Asked for the length first, since reading text that does not fit logs an
+  // error. The length counts the character that ends the text.
+  bool found = false;
+  if (settings.isKey(key)) {
+    const size_t length = settings.getStringLength(key);
+    found = length > 1 && length <= size && settings.getString(key, out, size) > 0;
+  }
+  settings.end();
+  if (!found) out[0] = '\0';
+  return found;
+}
+
+void saveText(const char* key, const char* text) {
+  Preferences settings;
+  if (!settings.begin(kSettingsNamespace, false) || settings.putString(key, text) == 0) {
+    logf("could not save setting %s", key);
+  }
+  settings.end();
+}
+
 bool micStart(uint32_t sampleRate) {
   if (micOn) return true;
   if (!M5.Mic.isEnabled()) return false;

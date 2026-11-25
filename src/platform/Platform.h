@@ -42,8 +42,8 @@ void present(M5Canvas& canvas);
 //           do not depend on the setting.
 void setBrightness(uint8_t level);
 
-// Settings that outlast a power cycle: small whole numbers, each under a short
-// name (15 characters at most).
+// Settings that outlast a power cycle: whole numbers and short pieces of text,
+// each under a short name (15 characters at most).
 //   device: the flash's settings area (NVS). Flashing new firmware leaves it
 //           alone; erasing the whole flash does not.
 //   sim:    .pio/sim-settings.txt. Not used while saving a screenshot, so
@@ -55,6 +55,15 @@ int loadSetting(const char* key, int fallback);
 // Saves `value` under `key`. Writing wears the flash a little, so call it when
 // a setting has been chosen, not while it is being changed.
 void saveSetting(const char* key, int value);
+
+// Copies the text saved under `key` into `out`, which holds `size` characters
+// counting the one that ends it. Returns false, leaving `out` empty, if
+// nothing has been saved there or it does not fit.
+bool loadText(const char* key, char* out, size_t size);
+
+// Saves `text`, a single line, under `key`. It wears the flash as saveSetting
+// does.
+void saveText(const char* key, const char* text);
 
 // The microphone. Listening costs power, so it only runs between micStart()
 // and micStop(); the app runs it while a pattern that uses sound is showing.

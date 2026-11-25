@@ -4,18 +4,22 @@
 #
 #   tools/shot.sh [pattern-index] [frame-number]
 #   tools/shot.sh brightness [frame-number]     the brightness screen
+#   tools/shot.sh name [frame-number]           the screen for typing a name
 #
-# Writes shots/pattern-<index>.png or shots/brightness.png on macOS, or .bmp
-# where `sips` is missing.
+# Writes shots/pattern-<index>.png, shots/brightness.png or shots/name.png on
+# macOS, or .bmp where `sips` is missing.
+#
+# Name patterns show the default name. Set STOPWATCH_NAME to see another, and
+# STOPWATCH_TYPE to have text already typed on the name screen.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 what="${1:-0}"
 frame="${2:-90}"
-if [ "$what" = "brightness" ]; then
+if [ "$what" = "brightness" ] || [ "$what" = "name" ]; then
   pattern=0
-  screen="brightness"
-  bmp="shots/brightness.bmp"
+  screen="$what"
+  bmp="shots/${what}.bmp"
 else
   pattern="$what"
   screen=""

@@ -1,5 +1,7 @@
 #include "app/App.h"
 
+#include <cstring>
+
 #include "patterns/registry.h"
 #include "platform/Platform.h"
 
@@ -16,6 +18,9 @@ constexpr int kAudioChunksPerFrame = 8;
 
 // The name the brightness is saved under, as a percentage.
 constexpr char kBrightnessKey[] = "brightness";
+
+// The name the user's name is saved under.
+constexpr char kNameKey[] = "name";
 }  // namespace
 
 App& app() {
@@ -31,6 +36,11 @@ bool App::begin() {
   savedBrightness_ = fx::clampBrightness(
       platform::loadSetting(kBrightnessKey, fx::kDefaultBrightnessPercent));
   applyBrightness(savedBrightness_);
+
+  char savedName[sizeof(name_)];
+  if (!platform::loadText(kNameKey, savedName, sizeof(savedName)) || !fx::cleanName(savedName, name_)) {
+    fx::cleanName(fx::kDefaultName, name_);
+  }
 
   // A full-screen 16-bit canvas is too big for internal RAM on the device,
   // so it lives in PSRAM. On the simulator this is ordinary heap memory.
@@ -60,6 +70,7 @@ void App::selectPattern(size_t index) {
   pattern_ = patterns[index_];
   platform::logf("pattern %u: %s", static_cast<unsigned>(index_), pattern_->name());
   setListening(pattern_->usesAudio());
+  nameTap_.reset();  // a finger that is down as the pattern changes is not a tap
   pattern_->begin(canvas_.width(), canvas_.height());
 }
 
@@ -98,8 +109,8 @@ void App::applyBrightness(int percent) {
 // The pattern waits while the brightness screen is up, so the microphone is
 // switched off until it closes.
 void App::showBrightness() {
-  if (!ready_ || adjusting_) return;
-  adjusting_ = true;
+  if (!ready_ || screen_ != Screen::Pattern) return;
+  screen_ = Screen::Brightness;
   setListening(false);
   brightness_.open(canvas_.width(), canvas_.height(), savedBrightness_);
   platform::logf("brightness screen open at %d%%", savedBrightness_);
@@ -108,8 +119,9 @@ void App::showBrightness() {
 // Saves the level only now, and only if it changed, because every save wears
 // the flash a little.
 void App::closeBrightness() {
-  if (!adjusting_) return;
-  adjusting_ = false;
+  if (screen_ != Screen::Brightness) return;
+  screen_ = Screen::Pattern;
+  nameTap_.reset();
 
   const int chosen = brightness_.percent();
   applyBrightness(chosen);
@@ -119,6 +131,38 @@ void App::closeBrightness() {
     platform::logf("brightness saved at %d%%", chosen);
   }
   if (pattern_ != nullptr) setListening(pattern_->usesAudio());
+}
+
+// The pattern waits while a name is typed, as it does for brightness.
+void App::showNameEditor(const char* typed) {
+  if (!ready_ || screen_ != Screen::Pattern) return;
+  screen_ = Screen::NameEdit;
+  setListening(false);
+  nameEdit_.open(canvas_.width(), canvas_.height());
+  nameEdit_.type(typed);
+  platform::logf("name screen open");
+}
+
+// With nothing typed there is nothing to save, so the name stays as it was.
+void App::closeNameEditor(bool save) {
+  if (screen_ != Screen::NameEdit) return;
+  screen_ = Screen::Pattern;
+  nameTap_.reset();
+  if (save) setName(nameEdit_.text());
+  if (pattern_ != nullptr) setListening(pattern_->usesAudio());
+}
+
+// Saves only a name that is new, because every save wears the flash a little.
+void App::setName(const char* name) {
+  char cleaned[sizeof(name_)];
+  if (!fx::cleanName(name, cleaned) || std::strcmp(cleaned, name_) == 0) return;
+
+  std::memcpy(name_, cleaned, sizeof(name_));
+  platform::saveText(kNameKey, name_);
+  platform::logf("name saved: %s", name_);
+
+  // A Name pattern starts again, to show the new name from the beginning.
+  if (pattern_ != nullptr && pattern_->usesName()) pattern_->begin(canvas_.width(), canvas_.height());
 }
 
 // Says why a pattern that uses sound is not reacting to any.
@@ -144,32 +188,59 @@ void App::update() {
   const fx::ButtonEvent b = buttonB_.update(dt, input.buttonB);
   const TouchInfo touch = {input.touching, input.touchX, input.touchY};
 
-  if (adjusting_) {
-    // Here touch and short presses set the level, and the panel follows.
-    // B, the upper button, is brighter and A is dimmer.
-    const int step = (b == fx::ButtonEvent::Click ? 1 : 0) - (a == fx::ButtonEvent::Click ? 1 : 0);
-    const bool done = brightness_.update(touch, step);
-    applyBrightness(brightness_.percent());
-    if (done || b == fx::ButtonEvent::Hold) closeBrightness();
-  } else if (b == fx::ButtonEvent::Hold) {
-    showBrightness();
-  } else if (b == fx::ButtonEvent::Click) {
-    // Only the buttons switch patterns. Touch always goes to the pattern that
-    // is showing, so touching the screen to see whether a pattern reacts never
-    // changes it.
-    selectPattern(index_ + 1);
-  } else if (a == fx::ButtonEvent::Click) {
-    selectPattern(index_ + allPatterns().size() - 1);
+  switch (screen_) {
+    case Screen::Brightness: {
+      // Here touch and short presses set the level, and the panel follows.
+      // B, the upper button, is brighter and A is dimmer.
+      const int step = (b == fx::ButtonEvent::Click ? 1 : 0) - (a == fx::ButtonEvent::Click ? 1 : 0);
+      const bool done = brightness_.update(touch, step);
+      applyBrightness(brightness_.percent());
+      if (done || b == fx::ButtonEvent::Hold) closeBrightness();
+      break;
+    }
+    case Screen::NameEdit:
+      // Here touch types. A press of A cancels and a press of B saves, whether
+      // short or long.
+      nameEdit_.update(dt, touch);
+      if (a != fx::ButtonEvent::None) {
+        closeNameEditor(false);
+      } else if (b != fx::ButtonEvent::None) {
+        closeNameEditor(true);
+      }
+      break;
+    case Screen::Pattern: {
+      const bool nameTapped = pattern_->usesName() && nameTap_.update(dt, touch.down);
+      if (b == fx::ButtonEvent::Hold) {
+        showBrightness();
+      } else if (b == fx::ButtonEvent::Click) {
+        // Only the buttons switch patterns. Touch always goes to the pattern
+        // that is showing, so touching the screen to see whether a pattern
+        // reacts never changes it.
+        selectPattern(index_ + 1);
+      } else if (a == fx::ButtonEvent::Click) {
+        selectPattern(index_ + allPatterns().size() - 1);
+      } else if (nameTapped) {
+        showNameEditor();
+      }
+      break;
+    }
   }
 
-  if (adjusting_) {
-    brightness_.render(canvas_);
-  } else {
-    if (listening_) hear();
+  switch (screen_) {
+    case Screen::Brightness:
+      brightness_.render(canvas_);
+      break;
+    case Screen::NameEdit:
+      nameEdit_.render(canvas_);
+      break;
+    case Screen::Pattern: {
+      if (listening_) hear();
 
-    const FrameInfo info = {now - startMs_, dt, frame_, touch, audio_};
-    pattern_->render(canvas_, info);
-    if (micMissing_) drawNoMicrophone();
+      const FrameInfo info = {now - startMs_, dt, frame_, touch, audio_, name_};
+      pattern_->render(canvas_, info);
+      if (micMissing_) drawNoMicrophone();
+      break;
+    }
   }
   platform::present(canvas_);
   ++frame_;

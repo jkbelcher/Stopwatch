@@ -16,8 +16,9 @@ first, since it may have grown since this was written.
 
 ## 1. Decide what it is
 
-From the request, settle three things: its name, whether it reacts to touch,
-and whether it reacts to sound. Where the look is left open, make the choices
+From the request, settle four things: its name, whether it reacts to touch,
+whether it reacts to sound, and whether it is a Name pattern, one that shows
+the user's name. Where the look is left open, make the choices
 yourself and say what you chose; don't interview the user about colours.
 
 Design it from the request, not from the patterns already there. Everything
@@ -140,6 +141,25 @@ Raw levels differ enormously between a quiet room and a loud one. Work in
 decibels (`fx::powerToDb`), let `fx::AutoGain` find the range, and use
 `fx::LevelMeter` for anything that should jump up and fall back. Their
 headers, `lib/fx_core/src/fx/audio.h` and `fx/meter.h`, say how each is used.
+
+### Name
+
+A Name pattern shows the user's name as part of the animation. Derive from
+`NamePattern` (`src/patterns/NamePattern.h`) instead of `Pattern` and draw
+`frame.name`: up to `fx::kMaxNameLength` (12) printable ASCII characters,
+never empty, possibly with spaces inside. Design for one letter and for
+twelve wide ones; the top and bottom of a round screen are narrow.
+
+The app owns the name, and a tap on any Name pattern opens the screen for
+typing a new one, so a Name pattern cannot use taps for anything else. When a
+new name is saved the app calls `begin()` again. `begin()` is not given the
+name, so set up whatever depends on it on the first `render()` after it.
+
+A screenshot shows the default name, "Name". Check others, long and short:
+
+```bash
+STOPWATCH_NAME="Maximilian" tools/shot.sh <index>
+```
 
 ## 3. Put testable logic in lib/
 

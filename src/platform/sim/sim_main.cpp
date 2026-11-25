@@ -3,6 +3,10 @@
 // Optional environment variables:
 //   STOPWATCH_PATTERN=<n>       start on pattern index n
 //   STOPWATCH_SCREEN=brightness start on the brightness screen
+//   STOPWATCH_SCREEN=name       start on the screen for typing a name
+//   STOPWATCH_TYPE=<text>       with SCREEN=name: text already typed there
+//   STOPWATCH_NAME=<text>       the name the Name patterns show. It is saved
+//                               like one typed in, except with STOPWATCH_SHOT.
 //   STOPWATCH_SHOT=<file.bmp>  save one frame as a BMP, then exit
 //   STOPWATCH_SHOT_FRAME=<n>   which frame to save (default 90)
 //   STOPWATCH_MIC=real|demo    what patterns that use sound hear: the
@@ -85,8 +89,14 @@ int runApp(bool* running) {
   const long startPattern = envLong("STOPWATCH_PATTERN", -1);
   if (startPattern >= 0) app().selectPattern(static_cast<size_t>(startPattern));
 
+  const char* name = std::getenv("STOPWATCH_NAME");
+  if (name != nullptr) app().setName(name);
+
   const char* startScreen = std::getenv("STOPWATCH_SCREEN");
   if (startScreen != nullptr && std::strcmp(startScreen, "brightness") == 0) app().showBrightness();
+  if (startScreen != nullptr && std::strcmp(startScreen, "name") == 0) {
+    app().showNameEditor(std::getenv("STOPWATCH_TYPE"));
+  }
 
   const char* shotPath = std::getenv("STOPWATCH_SHOT");
   const long shotFrame = envLong("STOPWATCH_SHOT_FRAME", 90);
