@@ -154,8 +154,11 @@ A full-screen 16-bit frame is about 434 KB, so the canvas lives in PSRAM.
 - The simulator builds its own 466 x 466 SDL display instead of using
   M5Unified's desktop mode, which does not know this watch's screen size.
 - Motion is read through M5Unified's `M5.Imu`, once a frame. M5Unified 0.2.29
-  has no axis table entry for this watch, so `readGravity` assumes its usual
-  axes: x right, y up the screen, z out of it.
+  has no axis table entry for this watch, and its sensor sits a quarter turn
+  round from the screen: the sensor's x runs down the screen (checked on the
+  watch) and its y to the screen's right (worked out from that, assuming z
+  comes out of the screen). `readGravity` turns the reading into the screen's
+  axes.
 - Sound is captured through M5Unified's `M5.Mic` at 16 kHz, the rate it sets
   the watch's ES8311 codec up for. That gives patterns frequencies up to 8 kHz.
 - The FFT is our own (`fx::Fft`) so that the watch, the simulator and the unit

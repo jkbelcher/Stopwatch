@@ -142,10 +142,12 @@ bool readGravity(fx::Vec3* gravity) {
   M5.Imu.update();
   const auto& data = M5.Imu.getImuData();
   // An accelerometer at rest reports the force holding it up, which is the
-  // opposite of the pull. M5Unified's axes are x to the right of the screen,
-  // y up it and z out of it toward the viewer, so turning that round into
-  // the screen's own axes leaves only x to change sign.
-  *gravity = {-data.accel.x, data.accel.y, data.accel.z};
+  // opposite of the pull. In this watch the sensor sits a quarter turn round
+  // from the screen: its x runs down the screen (seen on the watch: held
+  // upright, it reads -1 g on x), which puts its y to the screen's right if
+  // its z comes out of the screen toward the viewer, as M5Unified has it.
+  // The sign of each screen axis is set here and nowhere else.
+  *gravity = {-data.accel.y, -data.accel.x, data.accel.z};
   return true;
 }
 
