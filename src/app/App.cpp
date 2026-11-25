@@ -236,7 +236,12 @@ void App::update() {
     case Screen::Pattern: {
       if (listening_) hear();
 
-      const FrameInfo info = {now - startMs_, dt, frame_, touch, audio_, name_};
+      // Upright and still, for a pattern that does not ask and for a watch
+      // with no sensor to ask.
+      fx::Vec3 gravity = {0.0f, 1.0f, 0.0f};
+      if (pattern_->usesMotion()) platform::readGravity(&gravity);
+
+      const FrameInfo info = {now - startMs_, dt, frame_, touch, audio_, name_, gravity};
       pattern_->render(canvas_, info);
       if (micMissing_) drawNoMicrophone();
       break;

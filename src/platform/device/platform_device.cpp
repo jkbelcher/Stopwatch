@@ -137,6 +137,18 @@ size_t micRead(int16_t* samples, size_t maxSamples) {
   return micOn ? micQueue.read(samples, maxSamples) : 0;
 }
 
+bool readGravity(fx::Vec3* gravity) {
+  if (!M5.Imu.isEnabled()) return false;
+  M5.Imu.update();
+  const auto& data = M5.Imu.getImuData();
+  // An accelerometer at rest reports the force holding it up, which is the
+  // opposite of the pull. M5Unified's axes are x to the right of the screen,
+  // y up it and z out of it toward the viewer, so turning that round into
+  // the screen's own axes leaves only x to change sign.
+  *gravity = {-data.accel.x, data.accel.y, data.accel.z};
+  return true;
+}
+
 uint32_t millis() { return M5.millis(); }
 
 void delay(uint32_t ms) { M5.delay(ms); }

@@ -16,9 +16,9 @@ first, since it may have grown since this was written.
 
 ## 1. Decide what it is
 
-From the request, settle four things: its name, whether it reacts to touch,
-whether it reacts to sound, and whether it is a Name pattern, one that shows
-the user's name. Where the look is left open, make the choices
+From the request, settle five things: its name, whether it reacts to touch,
+whether it reacts to sound, whether it reacts to the watch being moved, and
+whether it is a Name pattern, one that shows the user's name. Where the look is left open, make the choices
 yourself and say what you chose; don't interview the user about colours.
 
 Design it from the request, not from the patterns already there. Everything
@@ -106,8 +106,8 @@ What makes a pattern work on the watch, and why:
   told the canvas size, so anything that depends on it belongs in `begin()`.
 - **Draw only through the canvas** with the M5GFX API. Don't include
   `M5Unified.h` or call `platform::` from a pattern. If the idea needs
-  something a pattern cannot reach yet (the motion sensor, the clock, the
-  vibration motor), that is a bigger change than a pattern: it goes through
+  something a pattern cannot reach yet (the clock, the vibration motor, the
+  motion sensor's gyroscope), that is a bigger change than a pattern: it goes through
   `Platform.h`, implemented for both device and simulator, and reaches
   patterns in `FrameInfo`. Tell the user before taking that on.
 - **The watch is much slower than the computer.** The simulator will happily
@@ -141,6 +141,30 @@ Raw levels differ enormously between a quiet room and a loud one. Work in
 decibels (`fx::powerToDb`), let `fx::AutoGain` find the range, and use
 `fx::LevelMeter` for anything that should jump up and fall back. Their
 headers, `lib/fx_core/src/fx/audio.h` and `fx/meter.h`, say how each is used.
+
+### Motion
+
+Override `usesMotion()` to return true and read `frame.gravity`, an
+`fx::Vec3`: which way loose things inside the watch are pulled, and how hard,
+in g. Its axes are the screen's: x to the right, y down the screen, z into
+it. Held upright and still it is (0, 1, 0); flat on its back, (0, 0, 1). A
+shake shows up in it too, as a brief pull of more than 1 g. For something
+that slides or falls across the screen, x and y are the pull to apply. The
+app only reads the sensor while such a pattern is showing; other patterns
+are told the watch is upright and still.
+
+On a wrist the watch is rarely upright, so x and y together are often well
+under 1 g, and a real reading is never perfectly steady. Limit what a hard
+shake can do, and put the behaviour in a class under `lib/fx_core/` that
+takes the pull as plain numbers, so that it can be unit-tested.
+`fx/tumble.h` is such a class.
+
+A screenshot shows the watch held upright. `STOPWATCH_TURN=<degrees>` holds
+it turned that far clockwise instead, so things fall toward another edge:
+
+```bash
+STOPWATCH_TURN=90 tools/shot.sh <index>
+```
 
 ### Name
 
@@ -226,4 +250,5 @@ STOPWATCH_PATTERN=<index> pio run -e sim -t exec
 ```
 
 Be plain about what was not checked: a screenshot says nothing about how
-touch feels, and nothing run on the computer says how fast it is on the watch.
+touch feels, the simulator's motion is only ever an upright watch turned, and
+nothing run on the computer says how fast it is on the watch.

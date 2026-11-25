@@ -66,6 +66,10 @@ cancel. On the watch that is a tap on the screen, then buttons B and A. The
 name is remembered like the brightness, and every Name pattern shows the same
 one.
 
+Patterns that use motion (try Tumble) follow the watch's accelerometer: tilt,
+turn or shake the watch. In the simulator the watch is held upright; press R or
+L to turn the window, and the watch with it, a quarter turn either way.
+
 Patterns that use sound (try VU Meter) listen through the computer's microphone;
 macOS asks once whether the terminal or IDE that launched the simulator may use
 it, and they hear silence if it may not. To hear a built-in drum loop instead:
@@ -145,6 +149,12 @@ the buttons do), so a pattern can use it freely.
 To show the user's name, derive from `NamePattern` instead of `Pattern` and
 draw `FrameInfo::name`. A tap on such a pattern opens the screen for changing
 the name, so it cannot use taps itself. `NamePlinkoPattern` is the example.
+
+To respond to the watch being tilted, turned or shaken, override `usesMotion()`
+to return true and read `FrameInfo::gravity`: which way things inside the watch
+are pulled, in g, with x to the right, y down the screen and z into it.
+`TumblePattern` is the example. `STOPWATCH_TURN=90 tools/shot.sh <index>` saves
+a frame with the watch held a quarter turn clockwise.
 
 To respond to sound, override `usesAudio()` to return true and read
 `FrameInfo::audio`, which gives the loudness, the spectrum and the power in any

@@ -9,6 +9,11 @@
 //                               like one typed in, except with STOPWATCH_SHOT.
 //   STOPWATCH_SHOT=<file.bmp>  save one frame as a BMP, then exit
 //   STOPWATCH_SHOT_FRAME=<n>   which frame to save (default 90)
+//   STOPWATCH_TURN=<degrees>   how far clockwise the watch is held turned, for
+//                              patterns that use motion. The picture stays
+//                              as it is on the watch's screen, so what falls
+//                              falls toward another edge. The R and L keys
+//                              turn the window itself a quarter turn.
 //   STOPWATCH_MIC=real|demo    what patterns that use sound hear: the
 //                              computer's microphone, or a built-in drum loop.
 //                              Default: real, or demo when saving a frame.

@@ -4,6 +4,8 @@
 
 #include <cstdint>
 
+#include "fx/vec3.h"
+
 namespace fx {
 class AudioAnalyzer;  // fx/audio.h
 }
@@ -15,7 +17,7 @@ struct TouchInfo {
   int y = 0;
 };
 
-// Timing, touch and sound for the frame being drawn.
+// Timing, touch, sound and motion for the frame being drawn.
 struct FrameInfo {
   uint32_t timeMs;  // milliseconds since the app started
   float dt;         // seconds since the previous frame
@@ -27,6 +29,12 @@ struct FrameInfo {
   // The user's name, which the Name patterns show (patterns/NamePattern.h).
   // Never empty.
   const char* name;
+  // Which way loose things inside the watch are pulled, and how hard, in g:
+  // x to the right, y down the screen, z into it. Upright and still it is
+  // (0, 1, 0), flat on its back (0, 0, 1). A shake shows up in it too. It
+  // stays at upright and still unless the pattern's usesMotion() returns
+  // true.
+  fx::Vec3 gravity;
 };
 
 // One visual pattern. A pattern draws a complete frame into the canvas each
@@ -41,6 +49,10 @@ struct FrameInfo {
 // FrameInfo::audio. The microphone only runs while such a pattern is showing,
 // and each measurement is only worked out if the pattern asks for it.
 //
+// A pattern that reacts to the watch being tilted, turned or shaken returns
+// true from usesMotion() and reads FrameInfo::gravity. The motion sensor is
+// only read while such a pattern is showing.
+//
 // A pattern that shows the user's name derives from NamePattern instead
 // (patterns/NamePattern.h). On those a tap opens the screen for changing the
 // name.
@@ -53,6 +65,9 @@ class Pattern {
 
   // Whether the pattern wants the microphone on while it is showing.
   virtual bool usesAudio() const { return false; }
+
+  // Whether the pattern wants the motion sensor read while it is showing.
+  virtual bool usesMotion() const { return false; }
 
   // Whether this is a Name pattern. Derive from NamePattern rather than
   // overriding this.

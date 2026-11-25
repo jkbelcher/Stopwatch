@@ -6,6 +6,7 @@
 #include "patterns/OrbitsPattern.h"
 #include "patterns/PlasmaPattern.h"
 #include "patterns/StarFieldPattern.h"
+#include "patterns/TumblePattern.h"
 #include "patterns/VuMeterPattern.h"
 
 const std::vector<Pattern*>& allPatterns() {
@@ -16,6 +17,7 @@ const std::vector<Pattern*>& allPatterns() {
   static AnalogVuPattern analogVu;
   static StarFieldPattern starField;
   static NamePlinkoPattern namePlinko;
+  static TumblePattern tumble;
 
   static const std::vector<Pattern*> patterns = {
       &orbits,
@@ -25,6 +27,7 @@ const std::vector<Pattern*>& allPatterns() {
       &analogVu,
       &starField,
       &namePlinko,
+      &tumble,
   };
   return patterns;
 }

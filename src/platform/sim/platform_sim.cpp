@@ -23,6 +23,15 @@ constexpr int kPanelSize = 466;
 constexpr uint32_t kPinLeft = 39;
 constexpr uint32_t kPinRight = 37;
 
+// The window can be turned a quarter turn at a time with the R and L keys,
+// which is M5GFX's doing. It keeps how far to itself, so this lets it out.
+class SimPanel : public lgfx::Panel_sdl {
+ public:
+  // Clockwise, in degrees. It moves smoothly from one quarter turn to the
+  // next.
+  int turnDegrees() const { return static_cast<int>(monitor.frame_angle); }
+};
+
 class SimDisplay : public lgfx::LGFX_Device {
  public:
   SimDisplay() {
@@ -45,8 +54,10 @@ class SimDisplay : public lgfx::LGFX_Device {
     setPanel(&panel_);
   }
 
+  int turnDegrees() const { return panel_.turnDegrees(); }
+
  private:
-  lgfx::Panel_sdl panel_;
+  SimPanel panel_;
   lgfx::Touch_sdl touch_;
 };
 
@@ -261,6 +272,19 @@ size_t micRead(int16_t* samples, size_t maxSamples) {
     return count;
   }
   return 0;
+}
+
+// The watch is held upright and turned as far as the window has been, so
+// what is pulled falls toward the bottom of the computer's screen whichever
+// way up the window is.
+bool readGravity(fx::Vec3* gravity) {
+  static const float extra = [] {
+    const char* turn = std::getenv("STOPWATCH_TURN");
+    return turn != nullptr ? std::strtof(turn, nullptr) : 0.0f;
+  }();
+  const float turn = (static_cast<float>(simDisplay().turnDegrees()) + extra) * (3.14159265f / 180.0f);
+  *gravity = {std::sin(turn), std::cos(turn), 0.0f};
+  return true;
 }
 
 uint32_t millis() { return static_cast<uint32_t>(lgfx::millis()); }

@@ -44,6 +44,14 @@ the name.
 `tools/shot.sh` renders without input, so it cannot show touch behaviour. Put
 touch logic in `lib/` and cover it with unit tests instead.
 
+Patterns that use motion (try Tumble) take the simulated watch to be held
+upright. Press R or L to turn the window, and the watch with it, a quarter
+turn clockwise or anticlockwise; things then fall toward the bottom of the
+computer's screen. A screenshot cannot be turned, so set
+`STOPWATCH_TURN=<degrees>` to have the watch held turned that far clockwise:
+the picture stays as it is on the watch's screen and things fall toward
+another edge. The simulator cannot tilt the watch flat or shake it.
+
 Screenshots ignore saved settings, so Name patterns show the default name,
 "Name". Set `STOPWATCH_NAME=<text>` to see another, and `STOPWATCH_TYPE=<text>`
 with `tools/shot.sh name` to see the name screen with that typed on it.
@@ -64,8 +72,8 @@ screenshot shows them reacting and does not depend on the room. Set
   `NamePattern.h` is the base class of the Name patterns.
 - `src/platform/Platform.h`: the only interface to hardware.
   - `platform/device/`: the watch, through M5Unified.
-  - `platform/sim/`: an SDL2 window, plus the screenshot option and a
-    stand-in for the microphone.
+  - `platform/sim/`: an SDL2 window, plus the screenshot option and
+    stand-ins for the microphone and the motion sensor.
 - `lib/fx_core/`: pure logic with no hardware or graphics dependencies.
 - `test/`: host unit tests for `lib/` code.
 - `flash.sh`: builds and flashes for someone with nothing installed.
@@ -114,6 +122,13 @@ screenshot shows them reacting and does not depend on the room. Set
   `usesAudio()` and reads `FrameInfo::audio`: loudness, spectrum, frequency
   bands. Each of those is worked out only when a pattern asks for it. Don't
   capture or measure sound anywhere else.
+- Motion works the same way. A pattern that reacts to the watch being tilted,
+  turned or shaken overrides `usesMotion()` and reads `FrameInfo::gravity`:
+  which way loose things inside the watch are pulled, in g, along the screen's
+  axes (x right, y down the screen, z into it). `App` reads the accelerometer
+  through `platform::readGravity` only while such a pattern is showing; the
+  others are told the watch is upright and still. The sign of each axis is
+  settled in one place, `readGravity` in `platform/device/`.
 - C++17. No exceptions or RTTI in device code. No heap allocation per frame.
 
 ## Hardware
@@ -138,6 +153,9 @@ A full-screen 16-bit frame is about 434 KB, so the canvas lives in PSRAM.
   second, newer M5GFX.
 - The simulator builds its own 466 x 466 SDL display instead of using
   M5Unified's desktop mode, which does not know this watch's screen size.
+- Motion is read through M5Unified's `M5.Imu`, once a frame. M5Unified 0.2.29
+  has no axis table entry for this watch, so `readGravity` assumes its usual
+  axes: x right, y up the screen, z out of it.
 - Sound is captured through M5Unified's `M5.Mic` at 16 kHz, the rate it sets
   the watch's ES8311 codec up for. That gives patterns frequencies up to 8 kHz.
 - The FFT is our own (`fx::Fft`) so that the watch, the simulator and the unit

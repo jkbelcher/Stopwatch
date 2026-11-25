@@ -30,6 +30,9 @@
 // It also owns the sound every pattern shares: it runs the microphone while
 // the active pattern uses sound, and passes what it hears to the pattern.
 //
+// And the motion sensor: it reads it while the active pattern uses motion,
+// and tells the pattern which way it is being pulled.
+//
 // And it owns the panel's brightness: it puts back the saved level at start
 // and saves a new one when the brightness screen closes.
 //

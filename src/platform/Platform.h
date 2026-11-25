@@ -10,6 +10,8 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "fx/vec3.h"
+
 namespace platform {
 
 // The buttons are reported as they are, down or up. The app works out clicks
@@ -82,6 +84,18 @@ void micStop();
 // are waiting. Never blocks. Sound left unread for more than a moment is
 // dropped rather than piling up.
 size_t micRead(int16_t* samples, size_t maxSamples);
+
+// The motion sensor: which way loose things inside the watch are pulled, and
+// how hard, in g. The axes are the screen's: x to the right, y down the
+// screen, z into it. Upright and still it is (0, 1, 0), flat on its back
+// (0, 0, 1). That is gravity, and when the watch is shaken, the throw of the
+// shake as well. Returns false, leaving `gravity` alone, if there is no
+// sensor. The app reads it while a pattern that uses motion is showing.
+//   device: the watch's accelerometer.
+//   sim:    upright, turned as far as the window is. The R and L keys turn
+//           the window a quarter turn, and STOPWATCH_TURN adds to that (see
+//           sim_main.cpp).
+bool readGravity(fx::Vec3* gravity);
 
 uint32_t millis();
 void delay(uint32_t ms);
