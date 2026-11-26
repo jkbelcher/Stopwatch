@@ -280,6 +280,12 @@ size_t micRead(int16_t* samples, size_t maxSamples) {
 // The watch is held upright and turned as far as the window has been, so
 // what is pulled falls toward the bottom of the computer's screen whichever
 // way up the window is.
+//
+// Space lays it flat on its back instead, or stands it up again. While it is
+// flat, holding T, F, G or H tilts it so that things roll toward the top,
+// left, bottom or right of the computer's screen. STOPWATCH_TILT=<x>,<y> has
+// it lie flat from the start, tilted so that things are pulled (x, y) g
+// along its own screen.
 bool readGravity(fx::Vec3* gravity) {
   static const float extra = [] {
     const char* turn = std::getenv("STOPWATCH_TURN");
@@ -287,6 +293,50 @@ bool readGravity(fx::Vec3* gravity) {
   }();
   const float turn = (static_cast<float>(simDisplay().turnDegrees()) + extra) * (3.14159265f / 180.0f);
   *gravity = {std::sin(turn), std::cos(turn), 0.0f};
+
+  static float baseTiltX = 0.0f;
+  static float baseTiltY = 0.0f;
+  static bool flat = [] {
+    const char* text = std::getenv("STOPWATCH_TILT");
+    if (text == nullptr) return false;
+    char* end = nullptr;
+    baseTiltX = std::strtof(text, &end);
+    if (end != text && *end == ',') baseTiltY = std::strtof(end + 1, nullptr);
+    return true;
+  }();
+  static bool spaceWasDown = false;
+  const bool spaceDown = !lgfx::gpio_in(sim::kPinFlat);
+  if (spaceDown && !spaceWasDown) flat = !flat;
+  spaceWasDown = spaceDown;
+
+  // The keys tilt it about 7 degrees, easing over to it as a hand would.
+  constexpr float kKeyTilt = 0.12f;
+  static float keyTiltX = 0.0f;
+  static float keyTiltY = 0.0f;
+  static uint32_t lastMs = static_cast<uint32_t>(lgfx::millis());
+  const uint32_t nowMs = static_cast<uint32_t>(lgfx::millis());
+  const float step = std::fmin(static_cast<float>(nowMs - lastMs) * 0.001f, 0.1f);
+  lastMs = nowMs;
+  float wantX = (!lgfx::gpio_in(sim::kPinTiltRight) ? 1.0f : 0.0f) - (!lgfx::gpio_in(sim::kPinTiltLeft) ? 1.0f : 0.0f);
+  float wantY = (!lgfx::gpio_in(sim::kPinTiltDown) ? 1.0f : 0.0f) - (!lgfx::gpio_in(sim::kPinTiltUp) ? 1.0f : 0.0f);
+  const float want = std::sqrt(wantX * wantX + wantY * wantY);
+  if (want > 0.0f) {
+    wantX *= kKeyTilt / want;
+    wantY *= kKeyTilt / want;
+  }
+  const float ease = 1.0f - std::exp(-step / 0.12f);
+  keyTiltX += (wantX - keyTiltX) * ease;
+  keyTiltY += (wantY - keyTiltY) * ease;
+
+  if (flat) {
+    // The keys go by the computer's screen, so they are turned with the
+    // window onto the watch's own screen.
+    const float c = std::cos(turn);
+    const float s = std::sin(turn);
+    const float x = baseTiltX + keyTiltX * c + keyTiltY * s;
+    const float y = baseTiltY - keyTiltX * s + keyTiltY * c;
+    *gravity = {x, y, std::sqrt(std::fmax(0.0f, 1.0f - x * x - y * y))};
+  }
 
   // STOPWATCH_SHAKE=<from>-<to> shakes it between those times, in seconds
   // since the simulator started.

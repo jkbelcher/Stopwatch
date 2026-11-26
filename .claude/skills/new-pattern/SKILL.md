@@ -180,6 +180,15 @@ second, so this saves frame 220, a second after a one-second shake:
 STOPWATCH_SHAKE=2-3 tools/shot.sh <index> 220
 ```
 
+`STOPWATCH_TILT=<x>,<y>` has the watch lie flat on its back instead, tilted
+so that things are pulled x g toward the right of its screen and y g toward
+the bottom; `0,0` is level. Live, Space lays it flat and T, F, G and H tilt
+it:
+
+```bash
+STOPWATCH_TILT=0.1,0 tools/shot.sh <index>
+```
+
 ### Name
 
 A Name pattern shows the user's name as part of the animation. Derive from
@@ -264,6 +273,6 @@ STOPWATCH_PATTERN=<index> pio run -e sim -t exec
 ```
 
 Be plain about what was not checked: a screenshot says nothing about how
-touch feels, the simulator's motion is only ever an upright watch turned or
-shaken in one set way, and nothing run on the computer says how fast it is on
-the watch.
+touch feels, the simulator's motion is only ever a watch held upright or flat,
+turned, tilted or shaken in a few set ways, and nothing run on the computer
+says how fast it is on the watch.

@@ -18,6 +18,13 @@
 //                              after the start, for patterns that use motion,
 //                              as holding the S key does. At about 60 frames
 //                              a second, 2-3 shakes it from frame 120 to 180.
+//   STOPWATCH_TILT=<x>,<y>     have the watch lie flat on its back, for
+//                              patterns that use motion, tilted so that
+//                              things are pulled x g toward the right of its
+//                              screen and y g toward the bottom: 0,0 is
+//                              level, 0.1,0 tilted about 6 degrees to the
+//                              right. Space lays it flat or stands it up, and
+//                              T, F, G and H tilt it while it is flat.
 //   STOPWATCH_MIC=real|demo    what patterns that use sound hear: the
 //                              computer's microphone, or a built-in drum loop.
 //                              Default: real, or demo when saving a frame.
@@ -126,9 +133,15 @@ int runApp(bool* running) {
 }  // namespace
 
 int main(int, char**) {
-  // Held, S shakes the watch (platform_sim.cpp). It is mapped before the
-  // window opens, since the window's own thread reads the mapping.
+  // Held, S shakes the watch (platform_sim.cpp). Space lays it flat, and
+  // T, F, G and H tilt it while it is. They are mapped before the window
+  // opens, since the window's own thread reads the mapping.
   lgfx::Panel_sdl::addKeyCodeMapping(SDLK_s, sim::kPinShake);
+  lgfx::Panel_sdl::addKeyCodeMapping(SDLK_SPACE, sim::kPinFlat);
+  lgfx::Panel_sdl::addKeyCodeMapping(SDLK_t, sim::kPinTiltUp);
+  lgfx::Panel_sdl::addKeyCodeMapping(SDLK_f, sim::kPinTiltLeft);
+  lgfx::Panel_sdl::addKeyCodeMapping(SDLK_g, sim::kPinTiltDown);
+  lgfx::Panel_sdl::addKeyCodeMapping(SDLK_h, sim::kPinTiltRight);
 
   // The second argument is the step interval used when paused in a debugger.
   return lgfx::Panel_sdl::main(runApp, 128);

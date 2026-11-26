@@ -2,6 +2,7 @@
 
 #include "patterns/AnalogVuPattern.h"
 #include "patterns/DiscoBallPattern.h"
+#include "patterns/MarbleMazePattern.h"
 #include "patterns/NamePlinkoPattern.h"
 #include "patterns/OrbitsPattern.h"
 #include "patterns/PlasmaPattern.h"
@@ -18,6 +19,7 @@ const std::vector<Pattern*>& allPatterns() {
   static StarFieldPattern starField;
   static NamePlinkoPattern namePlinko;
   static TumblePattern tumble;
+  static MarbleMazePattern marbleMaze;
 
   static const std::vector<Pattern*> patterns = {
       &orbits,
@@ -28,6 +30,7 @@ const std::vector<Pattern*>& allPatterns() {
       &starField,
       &namePlinko,
       &tumble,
+      &marbleMaze,
   };
   return patterns;
 }

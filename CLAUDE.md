@@ -54,8 +54,16 @@ another edge. Hold S to shake the watch; Tumble's squares then swirl up like
 the snow in a snow globe. For a screenshot, `STOPWATCH_SHAKE=<from>-<to>`
 shakes it between those times, in seconds from the start; the simulator draws
 about 55 frames a second, so `STOPWATCH_SHAKE=2-3 tools/shot.sh 7 220` shows
-Tumble a second after a one-second shake. The simulator cannot tilt the watch
-flat.
+Tumble a second after a one-second shake.
+
+Press Space to lay the watch flat on its back, as Marble Maze needs, and
+Space again to stand it up. While it lies flat, hold T, F, G or H to tilt it
+so that things roll toward the top, left, bottom or right of the computer's
+screen. For a screenshot, `STOPWATCH_TILT=<x>,<y>` has it lie flat from the
+start, tilted so that things are pulled x g toward the right of its screen
+and y g toward the bottom: `STOPWATCH_TILT=0,0` is level, and
+`STOPWATCH_TILT=0.1,0.1 tools/shot.sh 8 260` shows the marble rolled down
+and to the right.
 
 Screenshots ignore saved settings, so Name patterns show the default name,
 "Name". Set `STOPWATCH_NAME=<text>` to see another, and `STOPWATCH_TYPE=<text>`
