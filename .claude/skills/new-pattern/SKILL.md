@@ -159,11 +159,25 @@ shake can do, and put the behaviour in a class under `lib/fx_core/` that
 takes the pull as plain numbers, so that it can be unit-tested.
 `fx/tumble.h` is such a class.
 
+For something that reacts to being shaken rather than tilted, feed
+`frame.gravity` and `frame.dt` to an `fx::ShakeMeter` (`fx/shake.h`) each
+frame. It reads how hard the watch is being shaken, in g: 0 held still,
+under 1 for a brisk turn, 1.5 to 3 for a hard shake. Reset it in `begin()`.
+Tumble uses it to stir its squares up like the snow in a snow globe.
+
 A screenshot shows the watch held upright. `STOPWATCH_TURN=<degrees>` holds
 it turned that far clockwise instead, so things fall toward another edge:
 
 ```bash
 STOPWATCH_TURN=90 tools/shot.sh <index>
+```
+
+`STOPWATCH_SHAKE=<from>-<to>` shakes it from side to side between those
+times, in seconds from the start. The simulator draws about 55 frames a
+second, so this saves frame 220, a second after a one-second shake:
+
+```bash
+STOPWATCH_SHAKE=2-3 tools/shot.sh <index> 220
 ```
 
 ### Name
@@ -250,5 +264,6 @@ STOPWATCH_PATTERN=<index> pio run -e sim -t exec
 ```
 
 Be plain about what was not checked: a screenshot says nothing about how
-touch feels, the simulator's motion is only ever an upright watch turned, and
-nothing run on the computer says how fast it is on the watch.
+touch feels, the simulator's motion is only ever an upright watch turned or
+shaken in one set way, and nothing run on the computer says how fast it is on
+the watch.

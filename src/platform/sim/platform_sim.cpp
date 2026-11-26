@@ -13,15 +13,15 @@
 
 #include "platform/Platform.h"
 #include "platform/sim/demo_beat.h"
+#include "platform/sim/sim_keys.h"
 
 namespace {
 
 // Matches the watch panel: 466 x 466, round.
 constexpr int kPanelSize = 466;
 
-// Panel_sdl maps the arrow keys to these emulated GPIO pins (low = pressed).
-constexpr uint32_t kPinLeft = 39;
-constexpr uint32_t kPinRight = 37;
+// When the simulator started, for STOPWATCH_SHAKE.
+uint32_t startMs = 0;
 
 // The window can be turned a quarter turn at a time with the R and L keys,
 // which is M5GFX's doing. It keeps how far to itself, so this lets it out.
@@ -167,7 +167,10 @@ uint32_t backlogLimit() { return micRate / 4; }
 
 namespace platform {
 
-void begin() { simDisplay().init(); }
+void begin() {
+  startMs = static_cast<uint32_t>(lgfx::millis());
+  simDisplay().init();
+}
 
 lgfx::LGFX_Device& display() { return simDisplay(); }
 
@@ -176,8 +179,8 @@ Input pollInput() {
   const bool touching = simDisplay().getTouch(&point, 1) > 0;
 
   Input input;
-  input.buttonA = !lgfx::gpio_in(kPinLeft);
-  input.buttonB = !lgfx::gpio_in(kPinRight);
+  input.buttonA = !lgfx::gpio_in(sim::kPinLeft);
+  input.buttonB = !lgfx::gpio_in(sim::kPinRight);
   input.touching = touching;
   if (touching) {
     input.touchX = point.x;
@@ -284,6 +287,29 @@ bool readGravity(fx::Vec3* gravity) {
   }();
   const float turn = (static_cast<float>(simDisplay().turnDegrees()) + extra) * (3.14159265f / 180.0f);
   *gravity = {std::sin(turn), std::cos(turn), 0.0f};
+
+  // STOPWATCH_SHAKE=<from>-<to> shakes it between those times, in seconds
+  // since the simulator started.
+  static float shakeFrom = 0.0f;
+  static float shakeTo = 0.0f;
+  static const bool shakeAsked = [] {
+    const char* text = std::getenv("STOPWATCH_SHAKE");
+    if (text == nullptr) return false;
+    char* end = nullptr;
+    shakeFrom = std::strtof(text, &end);
+    if (end == text || *end != '-') return false;
+    shakeTo = std::strtof(end + 1, nullptr);
+    return shakeTo > shakeFrom;
+  }();
+  const float seconds = static_cast<float>(static_cast<uint32_t>(lgfx::millis()) - startMs) * 0.001f;
+  const bool shaking = !lgfx::gpio_in(sim::kPinShake) || (shakeAsked && seconds >= shakeFrom && seconds < shakeTo);
+  if (shaking) {
+    // About as hard as a hand shakes a watch: side to side, and up and down,
+    // a few times a second.
+    constexpr float kTwoPi = 2.0f * 3.14159265f;
+    gravity->x += 2.2f * std::sin(kTwoPi * 4.5f * seconds);
+    gravity->y += 1.3f * std::sin(kTwoPi * 3.2f * seconds + 1.0f);
+  }
   return true;
 }
 

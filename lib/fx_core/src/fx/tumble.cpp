@@ -41,6 +41,59 @@ constexpr float kMaxSpin = 40.0f;
 constexpr float kStartGap = 0.06f;
 constexpr float kStartSpin = 0.5f;
 
+// The snow globe.
+//
+// A shake adds this much stir for each g it is over the threshold, each
+// second: shaking hard, at around 2.5 g, stirs fully in under a second.
+constexpr float kStirPerShake = 0.7f;
+
+// While the stir is above this the squares float in the liquid, sinking at
+// TumbleConfig::drift. Below it they are let go bit by bit, and by a stir of
+// 0 they fall freely again.
+constexpr float kFloatUntil = 0.3f;
+
+// How quickly a floating square takes up the movement of the liquid around
+// it: in 1 / kDrag seconds it has taken up most of it.
+constexpr float kDrag = 4.0f;
+
+// How long the squares' weight takes to follow a change in the pull, in
+// seconds. A turn of the watch is followed; a shake, back and forth several
+// times a second, is not.
+constexpr float kSteadyTime = 0.15f;
+
+// The liquid's flow is the sum of one whirl round the middle of the screen
+// and three waves of eddies running across it, which keep the squares from
+// all going round together. They are measured with the rim at 1.
+constexpr float kWhirl = 0.28f;
+struct Wave {
+  float number;  // how many radians it goes through across one rim radius
+  float speed;   // how fast it runs, radians a second
+  float size;
+};
+constexpr Wave kWaves[3] = {
+    {2.7f, 0.9f, 0.15f},
+    {3.6f, -1.2f, 0.11f},
+    {4.5f, 1.05f, 0.08f},
+};
+
+// How fast squares twirl as they drift, at most and at least, radians a
+// second.
+constexpr float kMostTwirl = 2.2f;
+constexpr float kLeastTwirl = 0.6f;
+
+// Each square also wanders about on its own, which spreads them out instead
+// of carrying them round in clumps: as fast as this share of the flow, along
+// a loop that it goes round at between these speeds, radians a second.
+constexpr float kWander = 0.7f;
+constexpr float kSlowestWander = 0.6f;
+constexpr float kFastestWander = 1.4f;
+
+// While the watch is being shaken every square is jostled about, as hard as
+// this share of TumbleConfig::swirl for each g of shake over the threshold.
+// It is a random walk, so it is given per square root of a second, which
+// keeps it the same at any frame rate.
+constexpr float kJostle = 3.0f;
+
 float clampTo(float v, float limit) { return v > limit ? limit : (v < -limit ? -limit : v); }
 
 }  // namespace
@@ -86,6 +139,91 @@ void Tumble::begin(const TumbleConfig& config, uint32_t seed) {
   contactCount_ = 0;
   memoryCount_ = 0;
   lastH_ = 0.0f;
+
+  random_ = random;
+  steadyX_ = pullX_;
+  steadyY_ = pullY_;
+  shake_ = 0.0f;
+  stir_ = 0.0f;
+  flowTime_ = 0.0f;
+}
+
+void Tumble::setShake(float shake) {
+  if (!std::isfinite(shake)) return;
+  shake_ = shake > 0.0f ? shake : 0.0f;
+}
+
+float Tumble::nextRandom() {
+  random_ = random_ * 1664525u + 1013904223u;
+  return static_cast<float>(random_ >> 8) / 16777216.0f;  // 0 to 1
+}
+
+// A new stir from still liquid: it goes round one way or the other, the
+// eddies run new ways, and each square twirls its own way as it drifts.
+void Tumble::startSwirl() {
+  whirl_ = nextRandom() < 0.5f ? 1.0f : -1.0f;
+  const float turn = nextRandom() * 2.0f * kPi;
+  for (int i = 0; i < 3; ++i) {
+    const float angle = turn + static_cast<float>(i) * (2.0f * kPi / 3.0f);
+    waveX_[i] = std::cos(angle);
+    waveY_[i] = std::sin(angle);
+  }
+  flowTime_ = nextRandom() * 30.0f;
+  for (int i = 0; i < count_; ++i) {
+    const float r = nextRandom() * 2.0f - 1.0f;
+    twirl_[i] = (r < 0.0f ? -kLeastTwirl : kLeastTwirl) + r * (kMostTwirl - kLeastTwirl);
+    Wander& w = wander_[i];
+    w.speedX = kSlowestWander + nextRandom() * (kFastestWander - kSlowestWander);
+    w.speedY = kSlowestWander + nextRandom() * (kFastestWander - kSlowestWander);
+    w.phaseX = nextRandom() * 2.0f * kPi;
+    w.phaseY = nextRandom() * 2.0f * kPi;
+  }
+}
+
+// The stir dies away steadily and the shake tops it up, to no more than a
+// full stir, which a hard shake keeps it at.
+void Tumble::stirUp(float h) {
+  if (stir_ > 0.0f) {
+    const float time = config_.stirTime > 0.01f ? config_.stirTime : 0.01f;
+    stir_ -= h / time;
+    if (stir_ < 0.0f) stir_ = 0.0f;
+    flowTime_ += h;
+  }
+  const float over = shake_ - kShakeThreshold;
+  if (over > 0.0f) {
+    if (stir_ <= 0.0f) startSwirl();
+    stir_ += kStirPerShake * over * h;
+    if (stir_ > 1.0f) stir_ = 1.0f;
+  }
+}
+
+// How the liquid flows at (x, y), with 1 for about the fastest it goes. It
+// goes round inside the rim and never through it. It is worked out from a
+// stream function, which keeps the liquid from bunching up or thinning out
+// anywhere: the flow runs along the lines on which the function is level, and
+// the function is level all round the rim.
+void Tumble::flow(float x, float y, float* ux, float* uy) const {
+  const float scale = rim_ > 0.0f ? 1.0f / rim_ : 0.0f;
+  const float px = (x - centreX_) * scale;
+  const float py = (y - centreY_) * scale;
+  const float inside = 1.0f - px * px - py * py;  // 0 on the rim
+
+  // The function is inside * g, where g is the whirl plus the waves.
+  float g = kWhirl * whirl_;
+  float gx = 0.0f;  // and how g changes along x and y
+  float gy = 0.0f;
+  for (int i = 0; i < 3; ++i) {
+    const Wave& w = kWaves[i];
+    const float phase = w.number * (px * waveX_[i] + py * waveY_[i]) + w.speed * flowTime_;
+    g += w.size * std::sin(phase);
+    const float slope = w.size * w.number * std::cos(phase);
+    gx += slope * waveX_[i];
+    gy += slope * waveY_[i];
+  }
+  const float dx = -2.0f * px * g + inside * gx;
+  const float dy = -2.0f * py * g + inside * gy;
+  *ux = dy;
+  *uy = -dx;
 }
 
 void Tumble::setPull(float x, float y) {
@@ -124,12 +262,55 @@ void Tumble::step(float dt) {
 }
 
 void Tumble::subStep(float h) {
-  const float gx = pullX_ * config_.gravity * h;
-  const float gy = pullY_ * config_.gravity * h;
+  stirUp(h);
+
+  // The flow dies away faster than the stir, so the squares have stopped
+  // swirling and are sinking well before they are let go.
+  const float swirl = stir_ * stir_;
+  const float flowSpeed = config_.swirl * swirl;
+
+  // Stirred up, the squares float: the liquid drags them along with its flow
+  // and holds up their weight. While it swirls hard it holds up all of it;
+  // as it calms down they sink faster, up to `drift`.
+  float lift = stir_ < kFloatUntil ? stir_ / kFloatUntil : 1.0f;
+  lift = lift * lift * (3.0f - 2.0f * lift);
+  float sink = config_.gravity > 0.0f ? config_.drift * kDrag / config_.gravity : 1.0f;
+  if (!(sink < 1.0f)) sink = 1.0f;
+  if (sink < 0.0f) sink = 0.0f;
+  const float weight = 1.0f - lift * (1.0f - sink * (1.0f - swirl));
+  const float hold = lift > 0.0f ? 1.0f - std::exp(-kDrag * lift * h) : 0.0f;
+
+  // What the liquid holds up is the squares' weight, which is the pull with
+  // the shake taken out. The shake itself still throws them about.
+  const float follow = 1.0f - std::exp(-h / kSteadyTime);
+  steadyX_ += (pullX_ - steadyX_) * follow;
+  steadyY_ += (pullY_ - steadyY_) * follow;
+  const float held = 1.0f - weight;
+  const float gx = (pullX_ - steadyX_ * held) * config_.gravity * h;
+  const float gy = (pullY_ - steadyY_ * held) * config_.gravity * h;
+  const float over = shake_ - kShakeThreshold;
+  const float jostle = over > 0.0f ? kJostle * config_.swirl * over * std::sqrt(h) : 0.0f;
   for (int i = 0; i < count_; ++i) {
     Square& s = squares_[i];
     s.vx += gx;
     s.vy += gy;
+    if (jostle > 0.0f) {
+      s.vx += jostle * (nextRandom() * 2.0f - 1.0f);
+      s.vy += jostle * (nextRandom() * 2.0f - 1.0f);
+    }
+    if (hold > 0.0f) {
+      float ux = 0.0f;
+      float uy = 0.0f;
+      if (flowSpeed > 0.0f) {
+        flow(s.x, s.y, &ux, &uy);
+        const Wander& w = wander_[i];
+        ux += kWander * std::sin(w.speedX * flowTime_ + w.phaseX);
+        uy += kWander * std::sin(w.speedY * flowTime_ + w.phaseY);
+      }
+      s.vx += (flowSpeed * ux - s.vx) * hold;
+      s.vy += (flowSpeed * uy - s.vy) * hold;
+      s.spin += (twirl_[i] * swirl - s.spin) * hold;
+    }
     bodies_[i] = Body();
     bodies_[i].cos = std::cos(s.angle);
     bodies_[i].sin = std::sin(s.angle);

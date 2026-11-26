@@ -25,7 +25,10 @@ void TumblePattern::begin(int width, int height) {
   config.height = static_cast<float>(height);
   config.side *= scale;
   config.gravity *= scale;
+  config.swirl *= scale;
+  config.drift *= scale;
   pile_.begin(config, ++round_);  // it breaks up differently every time
+  shake_.reset();
   inset_ = kInset * scale;
 
   const int count = pile_.count();
@@ -37,8 +40,11 @@ void TumblePattern::begin(int width, int height) {
 }
 
 void TumblePattern::render(M5Canvas& canvas, const FrameInfo& frame) {
-  // What lies along z presses the squares against the glass and moves nothing.
+  // What lies along z presses the squares against the glass and moves nothing
+  // in the plane of the screen, but shaking the watch along it still stirs
+  // them up.
   pile_.setPull(frame.gravity.x, frame.gravity.y);
+  pile_.setShake(shake_.update(frame.dt, frame.gravity));
   pile_.step(frame.dt);
 
   canvas.fillScreen(TFT_BLACK);

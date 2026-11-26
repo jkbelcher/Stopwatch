@@ -46,6 +46,27 @@ void middle(float* x, float* y) {
   *y /= static_cast<float>(pile.count());
 }
 
+// How many squares are above the middle of the screen.
+int above() {
+  int n = 0;
+  for (int i = 0; i < pile.count(); ++i) {
+    if (pile.square(i).y < pile.centreY()) ++n;
+  }
+  return n;
+}
+
+// Shakes the watch, held upright, for `seconds`: thrown from side to side as
+// hard as `shake` says, then held still again.
+void shake(float seconds, float shake = 2.5f) {
+  for (float t = 0.0f; t < seconds; t += kDt) {
+    pile.setPull(shake * 0.6f * std::sin(2.0f * kPi * 5.0f * t), 1.0f);
+    pile.setShake(shake);
+    pile.step(kDt);
+  }
+  pile.setPull(0.0f, 1.0f);
+  pile.setShake(0.0f);
+}
+
 // How far the corner that sticks out most is beyond the rim. Negative if all
 // are inside.
 float furthestOut() {
@@ -356,6 +377,190 @@ static void test_corners_are_the_corners() {
   TEST_ASSERT_FLOAT_WITHIN(0.001f, 14.0f, std::fabs(c[0] - 233.0f));
 }
 
+static void test_shaking_stirs_the_squares_up_like_a_snow_globe() {
+  pile.begin(watchConfig());
+  run(4.0f);
+  TEST_ASSERT_EQUAL_INT(0, above());
+  TEST_ASSERT_EQUAL_FLOAT(0.0f, pile.stir());
+
+  shake(1.0f);
+  TEST_ASSERT_EQUAL_FLOAT(1.0f, pile.stir());
+  run(1.0f);
+  TEST_ASSERT_TRUE(above() > pile.count() / 4);  // all over the place
+  TEST_ASSERT_TRUE(fastest() > 50.0f);           // and swirling round
+}
+
+static void test_stirred_squares_drift_back_down_and_settle() {
+  pile.begin(watchConfig());
+  run(4.0f);
+  shake(1.0f);
+  run(3.0f);
+  TEST_ASSERT_TRUE(above() > 0);  // still on their way down, seconds later
+
+  run(watchConfig().stirTime - 3.0f);
+  TEST_ASSERT_EQUAL_FLOAT(0.0f, pile.stir());
+  // A pile again at the bottom. Squares that landed lightly may slump once
+  // their full weight is back, and then all is still.
+  run(3.0f);
+  float x;
+  float y;
+  middle(&x, &y);
+  TEST_ASSERT_TRUE(y > 90.0f);
+  TEST_ASSERT_TRUE(fastest() < 2.0f);
+  TEST_ASSERT_TRUE(deepestOverlap() < 2.0f);
+  TEST_ASSERT_TRUE(furthestOut() < 2.0f);
+
+  float sx[fx::Tumble::kMaxSquares];
+  float sy[fx::Tumble::kMaxSquares];
+  for (int i = 0; i < pile.count(); ++i) {
+    sx[i] = pile.square(i).x;
+    sy[i] = pile.square(i).y;
+  }
+  run(2.0f);
+  for (int i = 0; i < pile.count(); ++i) {
+    TEST_ASSERT_FLOAT_WITHIN(0.25f, sx[i], pile.square(i).x);
+    TEST_ASSERT_FLOAT_WITHIN(0.25f, sy[i], pile.square(i).y);
+  }
+}
+
+static void test_a_stirred_up_square_is_held_up_then_sinks_slowly() {
+  // With no flow there is no swirling or jostling, only the float.
+  fx::TumbleConfig c = oneSquare();
+  c.swirl = 0.0f;
+  c.drift = 30.0f;
+  pile.begin(c);
+  pile.setShake(3.0f);
+  run(0.8f);
+  TEST_ASSERT_EQUAL_FLOAT(1.0f, pile.stir());
+  pile.setShake(0.0f);
+
+  // Just after a hard shake the liquid holds it up almost entirely...
+  run(1.0f);
+  const fx::Tumble::Square& s = pile.square(0);
+  TEST_ASSERT_FLOAT_WITHIN(0.5f, 0.0f, s.vx);
+  TEST_ASSERT_TRUE(s.vy > 0.0f && s.vy < 0.35f * c.drift);
+
+  // ...and lets it sink faster as the stir dies away, but never fast.
+  float fastestFall = 0.0f;
+  while (pile.stir() > 0.35f) {
+    pile.step(kDt);
+    if (s.vy > fastestFall) fastestFall = s.vy;
+  }
+  TEST_ASSERT_TRUE(s.vy > 0.7f * c.drift);
+  TEST_ASSERT_TRUE(fastestFall < 1.05f * c.drift);
+  TEST_ASSERT_TRUE(s.y < 400.0f);  // unstirred, it would have landed long ago
+
+  // Once the stir is gone it falls as before.
+  run(c.stirTime * 0.35f + 1.0f);
+  TEST_ASSERT_TRUE(s.y > 420.0f);
+}
+
+static void test_the_stirred_liquid_carries_the_squares_round() {
+  pile.begin(watchConfig());
+  pile.setPull(0.0f, 0.0f);  // nothing pulls them anywhere
+  pile.setShake(3.0f);
+  run(0.5f);
+  pile.setShake(0.0f);
+  run(1.0f);
+  TEST_ASSERT_TRUE(fastest() > 50.0f);
+  float turned = 0.0f;
+  for (int i = 0; i < pile.count(); ++i) turned += std::fabs(pile.square(i).spin);
+  TEST_ASSERT_TRUE(turned / static_cast<float>(pile.count()) > 0.3f);  // and they twirl
+}
+
+static void test_the_stir_rises_with_the_shake_and_dies_away_steadily() {
+  const fx::TumbleConfig c = watchConfig();
+  pile.begin(c);
+  pile.setShake(fx::Tumble::kShakeThreshold + 1.0f);
+  run(0.5f);
+  const float risen = pile.stir();
+  TEST_ASSERT_TRUE(risen > 0.2f && risen < 0.4f);
+  run(0.5f);
+  TEST_ASSERT_TRUE(pile.stir() > risen);  // more shaking, more stir
+  run(2.0f);
+  TEST_ASSERT_EQUAL_FLOAT(1.0f, pile.stir());  // and no more than a full stir
+
+  pile.setShake(0.0f);
+  run(c.stirTime * 0.5f);
+  TEST_ASSERT_FLOAT_WITHIN(0.02f, 0.5f, pile.stir());
+  run(c.stirTime * 0.5f + 0.1f);
+  TEST_ASSERT_EQUAL_FLOAT(0.0f, pile.stir());
+}
+
+static void test_a_shake_at_or_under_the_threshold_changes_nothing() {
+  pile.begin(watchConfig(), 4);
+  run(1.0f);
+  const fx::Tumble::Square plain = pile.square(5);
+
+  pile.begin(watchConfig(), 4);
+  pile.setShake(fx::Tumble::kShakeThreshold);
+  run(1.0f);
+  TEST_ASSERT_EQUAL_FLOAT(0.0f, pile.stir());
+  TEST_ASSERT_EQUAL_FLOAT(plain.x, pile.square(5).x);
+  TEST_ASSERT_EQUAL_FLOAT(plain.y, pile.square(5).y);
+  TEST_ASSERT_EQUAL_FLOAT(plain.angle, pile.square(5).angle);
+}
+
+static void test_a_shake_that_is_not_a_number_is_ignored() {
+  pile.begin(watchConfig());
+  pile.setShake(std::nanf(""));
+  pile.setShake(INFINITY);
+  run(0.5f);
+  TEST_ASSERT_EQUAL_FLOAT(0.0f, pile.stir());
+
+  pile.setShake(2.5f);
+  pile.setShake(std::nanf(""));  // the shake before it holds
+  run(0.5f);
+  TEST_ASSERT_TRUE(pile.stir() > 0.3f);
+}
+
+static void test_stirred_squares_never_leave_the_screen() {
+  pile.begin(watchConfig());
+  float worst = -1000.0f;
+  for (int frame = 0; frame < 60 * 3; ++frame) {
+    pile.setPull(frame % 12 < 6 ? 2.5f : -2.5f, frame % 16 < 8 ? 2.5f : -1.5f);
+    pile.setShake(4.0f);
+    pile.step(kDt);
+    const float out = furthestOut();
+    if (out > worst) worst = out;
+  }
+  TEST_ASSERT_TRUE(worst < 16.0f);
+  pile.setPull(0.0f, 1.0f);
+  pile.setShake(0.0f);
+  run(watchConfig().stirTime + 1.0f);
+  TEST_ASSERT_TRUE(furthestOut() < 2.0f);
+  TEST_ASSERT_TRUE(deepestOverlap() < 2.0f);
+}
+
+static void test_a_slow_screen_stirs_the_same() {
+  float stir[2];
+  const float dts[2] = {1.0f / 60.0f, 1.0f / 20.0f};
+  for (int i = 0; i < 2; ++i) {
+    pile.begin(watchConfig());
+    pile.setShake(2.0f);
+    for (float t = 0.0f; t < 1.0f - 0.001f; t += dts[i]) pile.step(dts[i]);
+    pile.setShake(0.0f);
+    for (float t = 0.0f; t < 2.0f - 0.001f; t += dts[i]) pile.step(dts[i]);
+    stir[i] = pile.stir();
+  }
+  TEST_ASSERT_FLOAT_WITHIN(0.02f, stir[0], stir[1]);
+}
+
+static void test_the_same_seed_gives_the_same_stir() {
+  pile.begin(watchConfig(), 7);
+  run(2.0f);
+  shake(1.0f);
+  run(1.0f);
+  const fx::Tumble::Square first = pile.square(3);
+  pile.begin(watchConfig(), 7);
+  run(2.0f);
+  shake(1.0f);
+  run(1.0f);
+  TEST_ASSERT_EQUAL_FLOAT(first.x, pile.square(3).x);
+  TEST_ASSERT_EQUAL_FLOAT(first.y, pile.square(3).y);
+  TEST_ASSERT_EQUAL_FLOAT(first.angle, pile.square(3).angle);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_squares_cover_about_a_third_of_the_screen);
@@ -379,5 +584,15 @@ int main(int, char**) {
   RUN_TEST(test_the_same_seed_gives_the_same_tumble);
   RUN_TEST(test_another_seed_gives_another_tumble);
   RUN_TEST(test_corners_are_the_corners);
+  RUN_TEST(test_shaking_stirs_the_squares_up_like_a_snow_globe);
+  RUN_TEST(test_stirred_squares_drift_back_down_and_settle);
+  RUN_TEST(test_a_stirred_up_square_is_held_up_then_sinks_slowly);
+  RUN_TEST(test_the_stirred_liquid_carries_the_squares_round);
+  RUN_TEST(test_the_stir_rises_with_the_shake_and_dies_away_steadily);
+  RUN_TEST(test_a_shake_at_or_under_the_threshold_changes_nothing);
+  RUN_TEST(test_a_shake_that_is_not_a_number_is_ignored);
+  RUN_TEST(test_stirred_squares_never_leave_the_screen);
+  RUN_TEST(test_a_slow_screen_stirs_the_same);
+  RUN_TEST(test_the_same_seed_gives_the_same_stir);
   return UNITY_END();
 }

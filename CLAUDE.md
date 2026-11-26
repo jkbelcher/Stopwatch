@@ -50,7 +50,12 @@ turn clockwise or anticlockwise; things then fall toward the bottom of the
 computer's screen. A screenshot cannot be turned, so set
 `STOPWATCH_TURN=<degrees>` to have the watch held turned that far clockwise:
 the picture stays as it is on the watch's screen and things fall toward
-another edge. The simulator cannot tilt the watch flat or shake it.
+another edge. Hold S to shake the watch; Tumble's squares then swirl up like
+the snow in a snow globe. For a screenshot, `STOPWATCH_SHAKE=<from>-<to>`
+shakes it between those times, in seconds from the start; the simulator draws
+about 55 frames a second, so `STOPWATCH_SHAKE=2-3 tools/shot.sh 7 220` shows
+Tumble a second after a one-second shake. The simulator cannot tilt the watch
+flat.
 
 Screenshots ignore saved settings, so Name patterns show the default name,
 "Name". Set `STOPWATCH_NAME=<text>` to see another, and `STOPWATCH_TYPE=<text>`
@@ -128,7 +133,9 @@ screenshot shows them reacting and does not depend on the room. Set
   axes (x right, y down the screen, z into it). `App` reads the accelerometer
   through `platform::readGravity` only while such a pattern is showing; the
   others are told the watch is upright and still. The sign of each axis is
-  settled in one place, `readGravity` in `platform/device/`.
+  settled in one place, `readGravity` in `platform/device/`. To react to a
+  shake rather than a tilt, feed `FrameInfo::gravity` to an `fx::ShakeMeter`
+  (`fx/shake.h`), as Tumble does.
 - C++17. No exceptions or RTTI in device code. No heap allocation per frame.
 
 ## Hardware

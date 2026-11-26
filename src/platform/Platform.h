@@ -94,7 +94,8 @@ size_t micRead(int16_t* samples, size_t maxSamples);
 //   device: the watch's accelerometer.
 //   sim:    upright, turned as far as the window is. The R and L keys turn
 //           the window a quarter turn, and STOPWATCH_TURN adds to that (see
-//           sim_main.cpp).
+//           sim_main.cpp). While S is held, or between the times
+//           STOPWATCH_SHAKE gives, it is shaken from side to side.
 bool readGravity(fx::Vec3* gravity);
 
 uint32_t millis();

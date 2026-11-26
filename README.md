@@ -67,8 +67,10 @@ name is remembered like the brightness, and every Name pattern shows the same
 one.
 
 Patterns that use motion (try Tumble) follow the watch's accelerometer: tilt,
-turn or shake the watch. In the simulator the watch is held upright; press R or
-L to turn the window, and the watch with it, a quarter turn either way.
+turn or shake the watch. Shake Tumble like a snow globe and its squares swirl
+up and drift back down. In the simulator the watch is held upright; press R or
+L to turn the window, and the watch with it, a quarter turn either way, and
+hold S to shake it.
 
 Patterns that use sound (try VU Meter) listen through the computer's microphone;
 macOS asks once whether the terminal or IDE that launched the simulator may use
@@ -154,7 +156,10 @@ To respond to the watch being tilted, turned or shaken, override `usesMotion()`
 to return true and read `FrameInfo::gravity`: which way things inside the watch
 are pulled, in g, with x to the right, y down the screen and z into it.
 `TumblePattern` is the example. `STOPWATCH_TURN=90 tools/shot.sh <index>` saves
-a frame with the watch held a quarter turn clockwise.
+a frame with the watch held a quarter turn clockwise, and
+`STOPWATCH_SHAKE=2-3 tools/shot.sh <index> 220` one a second after it was
+shaken for a second. To tell a shake from a tilt, feed `FrameInfo::gravity` to
+an `fx::ShakeMeter` (`lib/fx_core/src/fx/shake.h`).
 
 To respond to sound, override `usesAudio()` to return true and read
 `FrameInfo::audio`, which gives the loudness, the spectrum and the power in any

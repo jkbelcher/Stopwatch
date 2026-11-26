@@ -14,6 +14,10 @@
 //                              as it is on the watch's screen, so what falls
 //                              falls toward another edge. The R and L keys
 //                              turn the window itself a quarter turn.
+//   STOPWATCH_SHAKE=<from>-<to> shake the watch from <from> to <to> seconds
+//                              after the start, for patterns that use motion,
+//                              as holding the S key does. At about 60 frames
+//                              a second, 2-3 shakes it from frame 120 to 180.
 //   STOPWATCH_MIC=real|demo    what patterns that use sound hear: the
 //                              computer's microphone, or a built-in drum loop.
 //                              Default: real, or demo when saving a frame.
@@ -26,6 +30,7 @@
 #include <vector>
 
 #include "app/App.h"
+#include "platform/sim/sim_keys.h"
 
 void setup();
 void loop();
@@ -121,6 +126,10 @@ int runApp(bool* running) {
 }  // namespace
 
 int main(int, char**) {
+  // Held, S shakes the watch (platform_sim.cpp). It is mapped before the
+  // window opens, since the window's own thread reads the mapping.
+  lgfx::Panel_sdl::addKeyCodeMapping(SDLK_s, sim::kPinShake);
+
   // The second argument is the step interval used when paused in a debugger.
   return lgfx::Panel_sdl::main(runApp, 128);
 }
