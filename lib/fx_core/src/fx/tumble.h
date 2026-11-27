@@ -32,6 +32,8 @@ struct TumbleConfig {
 //    in a snow globe: they lift off the pile, swirl round in the liquid and
 //    twirl as they drift slowly back down. The swirl dies away over
 //    `stirTime`, and the squares then fall and pile up as before.
+//  - A pile that has come to rest stays perfectly still, and costs next to
+//    nothing, until the watch is turned or shaken.
 class Tumble {
  public:
   static constexpr int kMaxSquares = 64;
@@ -92,6 +94,10 @@ class Tumble {
   // How many places squares touched the rim or each other in the last step.
   int contactCount() const { return contactCount_; }
 
+  // Whether the pile has come to rest. It is then held perfectly still, and
+  // step() does next to nothing, until the watch is turned or shaken.
+  bool resting() const { return asleep_; }
+
   const TumbleConfig& config() const { return config_; }
 
  private:
@@ -120,11 +126,17 @@ class Tumble {
     float overlap = 0.0f;  // how far the two have sunk into each other
     float massN = 0.0f;
     float massT = 0.0f;
-    float bounce = 0.0f;  // the speed apart a hard landing leaves with
+    // The slowest the two may move apart: 0, or below 0 short of the rim,
+    // where a corner may close the gap it has left.
+    float bias = 0.0f;
+    bool bounces = false;  // hit hard enough to bounce
     float ease = 0.0f;    // the speed at which an overlap is worked out
     float pushN = 0.0f;   // the push so far, apart and along
     float pushT = 0.0f;
     float pushE = 0.0f;   // and the push that works the overlap out
+    float carried = 0.0f;  // the push apart carried over from the step before
+    float leastN = 0.0f;   // the least the push apart may come down to
+    float bounced = 0.0f;  // the part of the push apart that is the bounce
   };
 
   // The push at a contact in the last step, which is where this step starts
@@ -140,12 +152,13 @@ class Tumble {
   void startSwirl();
   float nextRandom();
   void flow(float x, float y, float* ux, float* uy) const;
-  void findContacts();
-  void touchRim(int a);
+  void findContacts(float h);
+  void touchRim(int a, float h);
   void touchSquares(int a, int b);
   void addContact(int a, int b, int feature, float px, float py, float nx, float ny, float overlap);
   void prepare(float h);
   void solve();
+  bool rebound();
   void remember();
 
   TumbleConfig config_;
@@ -165,6 +178,10 @@ class Tumble {
   float pullX_ = 0.0f;
   float pullY_ = 1.0f;
   float lastH_ = 0.0f;
+  bool asleep_ = false;      // the whole pile, at rest; see resting()
+  float calm_ = 0.0f;        // seconds no square has moved more than slowly
+  float restPullX_ = 0.0f;   // the pull when it fell asleep
+  float restPullY_ = 1.0f;
   uint32_t seed_ = 1;
   uint32_t random_ = 1;
 

@@ -1,6 +1,8 @@
 #include <unity.h>
 
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 
 #include "fx/tumble.h"
 
@@ -13,6 +15,29 @@ constexpr float kPi = 3.14159265f;
 fx::Tumble pile;
 
 fx::TumbleConfig watchConfig() { return fx::TumbleConfig(); }
+
+// Where a whole pile goes is chaotic. The slightest difference in rounding,
+// from another compiler, maths library or optimisation, soon sends the
+// squares somewhere else, so a test that passes for one seed on one computer
+// can fail for that same seed on another. The tests of a whole pile therefore
+// try several seeds, with limits that leave room for any: each held, with a
+// margin, for every seed from 1 to 1000, built both with -O0 and with -O2.
+// To try more seeds, as after changing the physics:
+//   TUMBLE_SEEDS=200 pio test -e test -f test_tumble
+uint32_t seedCount() {
+  const char* text = std::getenv("TUMBLE_SEEDS");
+  const int n = text != nullptr ? std::atoi(text) : 0;
+  return n > 0 ? static_cast<uint32_t>(n) : 4;
+}
+
+// The seed being tried, to name in a failure.
+char seedName[24] = "";
+
+// Lays out the watch's pile from `seed`.
+void beginSeed(uint32_t seed) {
+  std::snprintf(seedName, sizeof(seedName), "seed %u", static_cast<unsigned>(seed));
+  pile.begin(watchConfig(), seed);
+}
 
 // One square alone on the screen.
 fx::TumbleConfig oneSquare() {
@@ -44,6 +69,12 @@ void middle(float* x, float* y) {
   }
   *x /= static_cast<float>(pile.count());
   *y /= static_cast<float>(pile.count());
+}
+
+// How far round from the way the squares are pulled, (pullX, pullY), a place
+// (x, y) from the middle of the screen lies, in degrees.
+float degreesFrom(float x, float y, float pullX, float pullY) {
+  return std::fabs(std::atan2(x * pullY - y * pullX, x * pullX + y * pullY)) * 180.0f / kPi;
 }
 
 // How many squares are above the middle of the screen.
@@ -189,21 +220,24 @@ static void test_a_square_bounces_off_the_rim_but_not_as_high() {
   TEST_ASSERT_TRUE(highestAfter > 233.0f + 60.0f);  // well short of where it fell from
 }
 
-// Landing must not make energy: nothing ends up higher than it started.
+// Landing must not make energy: nothing ends up higher than it started. A
+// square caught between others as the block lands used to be shot out of it.
 static void test_landing_does_not_throw_squares_higher_than_they_fell_from() {
-  pile.begin(watchConfig());
-  float top = 1000.0f;
-  for (int i = 0; i < pile.count(); ++i) {
-    if (pile.square(i).y < top) top = pile.square(i).y;
-  }
-  float highest = 1000.0f;
-  for (int frame = 0; frame < 180; ++frame) {
-    pile.step(kDt);
+  for (uint32_t seed = 1; seed <= seedCount(); ++seed) {
+    beginSeed(seed);
+    float top = 1000.0f;
     for (int i = 0; i < pile.count(); ++i) {
-      if (pile.square(i).y < highest) highest = pile.square(i).y;
+      if (pile.square(i).y < top) top = pile.square(i).y;
     }
+    float highest = 1000.0f;
+    for (int frame = 0; frame < 180; ++frame) {
+      pile.step(kDt);
+      for (int i = 0; i < pile.count(); ++i) {
+        if (pile.square(i).y < highest) highest = pile.square(i).y;
+      }
+    }
+    TEST_ASSERT_TRUE_MESSAGE(highest > top - 4.0f, seedName);
   }
-  TEST_ASSERT_TRUE(highest > top - 4.0f);
 }
 
 static void test_a_square_comes_to_rest_on_the_rim() {
@@ -215,85 +249,141 @@ static void test_a_square_comes_to_rest_on_the_rim() {
 }
 
 static void test_the_pile_settles_where_it_is_pulled() {
-  pile.begin(watchConfig());
-  run(5.0f);
-  float x;
-  float y;
-  middle(&x, &y);
-  TEST_ASSERT_TRUE(y > 90.0f);
-  TEST_ASSERT_FLOAT_WITHIN(25.0f, 0.0f, x);
+  for (uint32_t seed = 1; seed <= seedCount(); ++seed) {
+    beginSeed(seed);
+    run(5.0f);
+    float x;
+    float y;
+    middle(&x, &y);
+    // Down against the rim, and near enough straight down: it can heap up a
+    // little to one side.
+    TEST_ASSERT_TRUE_MESSAGE(y > 90.0f, seedName);
+    TEST_ASSERT_TRUE_MESSAGE(degreesFrom(x, y, 0.0f, 1.0f) < 30.0f, seedName);
 
-  pile.setPull(-1.0f, 0.0f);  // the watch turned a quarter turn
-  run(5.0f);
-  middle(&x, &y);
-  TEST_ASSERT_TRUE(x < -90.0f);
-  // It slid round the rim to get there, and its grip on the rim lets it stop
-  // a little short of level.
-  TEST_ASSERT_FLOAT_WITHIN(50.0f, 0.0f, y);
+    pile.setPull(-1.0f, 0.0f);  // the watch turned a quarter turn
+    run(5.0f);
+    middle(&x, &y);
+    TEST_ASSERT_TRUE_MESSAGE(std::hypot(x, y) > 90.0f, seedName);
+    // It slid round the rim to get there, and its grip on the rim lets it
+    // stop short of level, but well over half way round.
+    TEST_ASSERT_TRUE_MESSAGE(degreesFrom(x, y, -1.0f, 0.0f) < 45.0f, seedName);
+  }
+}
+
+// Steps the pile until it comes to rest, for at most `seconds`.
+static void runUntilResting(float seconds) {
+  for (float t = 0.0f; t < seconds && !pile.resting(); t += kDt) pile.step(kDt);
 }
 
 static void test_the_pile_comes_to_rest() {
-  pile.begin(watchConfig());
-  run(5.0f);
-  TEST_ASSERT_TRUE(fastest() < 2.0f);
+  for (uint32_t seed = 1; seed <= seedCount(); ++seed) {
+    beginSeed(seed);
+    // Within seconds of landing: of 1000 seeds the slowest took under 10.
+    runUntilResting(12.0f);
+    TEST_ASSERT_TRUE_MESSAGE(pile.resting(), seedName);
+    TEST_ASSERT_EQUAL_FLOAT_MESSAGE(0.0f, fastest(), seedName);
 
-  // And stays there: nothing creeps or shivers on a watch that is held still.
-  float x[fx::Tumble::kMaxSquares];
-  float y[fx::Tumble::kMaxSquares];
-  for (int i = 0; i < pile.count(); ++i) {
-    x[i] = pile.square(i).x;
-    y[i] = pile.square(i).y;
+    // And stays there: nothing creeps or shivers on a watch that is held
+    // still.
+    float x[fx::Tumble::kMaxSquares];
+    float y[fx::Tumble::kMaxSquares];
+    for (int i = 0; i < pile.count(); ++i) {
+      x[i] = pile.square(i).x;
+      y[i] = pile.square(i).y;
+    }
+    run(2.0f);
+    TEST_ASSERT_TRUE_MESSAGE(pile.resting(), seedName);
+    for (int i = 0; i < pile.count(); ++i) {
+      TEST_ASSERT_EQUAL_FLOAT_MESSAGE(x[i], pile.square(i).x, seedName);
+      TEST_ASSERT_EQUAL_FLOAT_MESSAGE(y[i], pile.square(i).y, seedName);
+    }
   }
-  run(2.0f);
-  for (int i = 0; i < pile.count(); ++i) {
-    TEST_ASSERT_FLOAT_WITHIN(0.25f, x[i], pile.square(i).x);
-    TEST_ASSERT_FLOAT_WITHIN(0.25f, y[i], pile.square(i).y);
+}
+
+static void test_a_pile_at_rest_wakes_when_the_watch_is_turned_or_shaken() {
+  for (uint32_t seed = 1; seed <= seedCount(); ++seed) {
+    beginSeed(seed);
+    runUntilResting(12.0f);
+    TEST_ASSERT_TRUE_MESSAGE(pile.resting(), seedName);
+    const fx::Tumble::Square before = pile.square(0);
+
+    // The sensor is never quite still. So slight a change moves nothing.
+    pile.setPull(0.02f, 1.0f);
+    run(1.0f);
+    TEST_ASSERT_TRUE_MESSAGE(pile.resting(), seedName);
+    TEST_ASSERT_EQUAL_FLOAT_MESSAGE(before.x, pile.square(0).x, seedName);
+
+    // Turned, it tumbles round to the new bottom.
+    pile.setPull(-1.0f, 0.0f);
+    pile.step(kDt);
+    TEST_ASSERT_FALSE_MESSAGE(pile.resting(), seedName);
+    run(1.0f);
+    float x;
+    float y;
+    middle(&x, &y);
+    TEST_ASSERT_TRUE_MESSAGE(x < -50.0f, seedName);
+
+    // At rest again, a shake wakes it too.
+    runUntilResting(12.0f);
+    TEST_ASSERT_TRUE_MESSAGE(pile.resting(), seedName);
+    pile.setShake(2.0f);
+    pile.step(kDt);
+    TEST_ASSERT_FALSE_MESSAGE(pile.resting(), seedName);
+    pile.setShake(0.0f);
   }
 }
 
 static void test_settled_squares_rest_on_each_other_not_in_each_other() {
-  pile.begin(watchConfig());
-  run(5.0f);
-  TEST_ASSERT_TRUE(deepestOverlap() < 2.0f);
-  TEST_ASSERT_TRUE(furthestOut() < 2.0f);
-  TEST_ASSERT_TRUE(pile.contactCount() > pile.count());  // a pile, not loose squares
+  for (uint32_t seed = 1; seed <= seedCount(); ++seed) {
+    beginSeed(seed);
+    run(5.0f);
+    TEST_ASSERT_TRUE_MESSAGE(deepestOverlap() < 2.0f, seedName);
+    TEST_ASSERT_TRUE_MESSAGE(furthestOut() < 2.0f, seedName);
+    TEST_ASSERT_TRUE_MESSAGE(pile.contactCount() > pile.count(), seedName);  // a pile, not loose squares
+  }
 }
 
 static void test_the_squares_never_leave_the_screen() {
-  pile.begin(watchConfig());
-  float worst = -1000.0f;
-  // The watch turned slowly all the way round, then shaken about.
-  for (int frame = 0; frame < 60 * 12; ++frame) {
-    const float turn = frame * (2.0f * kPi / (60.0f * 8.0f));
-    if (frame < 60 * 8) {
-      pile.setPull(std::sin(turn), std::cos(turn));
-    } else {
-      pile.setPull(frame % 20 < 10 ? 2.5f : -2.5f, frame % 14 < 7 ? 2.0f : -2.0f);
+  for (uint32_t seed = 1; seed <= seedCount(); ++seed) {
+    beginSeed(seed);
+    float worst = -1000.0f;
+    // The watch turned slowly all the way round, then shaken about.
+    for (int frame = 0; frame < 60 * 12; ++frame) {
+      const float turn = frame * (2.0f * kPi / (60.0f * 8.0f));
+      if (frame < 60 * 8) {
+        pile.setPull(std::sin(turn), std::cos(turn));
+      } else {
+        pile.setPull(frame % 20 < 10 ? 2.5f : -2.5f, frame % 14 < 7 ? 2.0f : -2.0f);
+      }
+      pile.step(kDt);
+      const float out = furthestOut();
+      if (out > worst) worst = out;
     }
-    pile.step(kDt);
-    const float out = furthestOut();
-    if (out > worst) worst = out;
+    TEST_ASSERT_TRUE_MESSAGE(worst < 8.0f, seedName);  // a hard landing sinks in a little for a moment
+    run(1.0f);
+    TEST_ASSERT_TRUE_MESSAGE(furthestOut() < 4.0f, seedName);
   }
-  TEST_ASSERT_TRUE(worst < 16.0f);  // a hard landing sinks in for a moment, no more
-  run(1.0f);
-  TEST_ASSERT_TRUE(furthestOut() < 4.0f);
 }
 
 static void test_turning_the_watch_makes_the_squares_tumble() {
-  pile.begin(watchConfig());
-  run(4.0f);
-  float before[fx::Tumble::kMaxSquares];
-  for (int i = 0; i < pile.count(); ++i) before[i] = pile.square(i).angle;
+  for (uint32_t seed = 1; seed <= seedCount(); ++seed) {
+    beginSeed(seed);
+    run(4.0f);
+    float before[fx::Tumble::kMaxSquares];
+    for (int i = 0; i < pile.count(); ++i) before[i] = pile.square(i).angle;
 
-  pile.setPull(1.0f, 0.0f);
-  run(4.0f);
-  int turned = 0;
-  for (int i = 0; i < pile.count(); ++i) {
-    float change = std::fabs(pile.square(i).angle - before[i]);
-    if (change > kPi) change = 2.0f * kPi - change;
-    if (change > 0.5f) ++turned;
+    pile.setPull(1.0f, 0.0f);
+    run(4.0f);
+    float turned = 0.0f;
+    for (int i = 0; i < pile.count(); ++i) {
+      float change = std::fabs(pile.square(i).angle - before[i]);
+      if (change > kPi) change = 2.0f * kPi - change;
+      turned += change;
+    }
+    // On average each square has turned some way: they tumble, rather than
+    // slide round the rim as they lay.
+    TEST_ASSERT_TRUE_MESSAGE(turned / static_cast<float>(pile.count()) > 0.2f, seedName);
   }
-  TEST_ASSERT_TRUE(turned > pile.count() / 4);
 }
 
 static void test_a_hard_pull_is_limited() {
@@ -323,10 +413,12 @@ static void test_a_bad_step_is_harmless() {
 }
 
 static void test_long_steps_do_not_lose_the_squares() {
-  pile.begin(watchConfig());
-  for (int i = 0; i < 200; ++i) pile.step(2.0f);  // as after one hitch after another
-  TEST_ASSERT_TRUE(furthestOut() < 4.0f);
-  TEST_ASSERT_TRUE(deepestOverlap() < 4.0f);
+  for (uint32_t seed = 1; seed <= seedCount(); ++seed) {
+    beginSeed(seed);
+    for (int i = 0; i < 200; ++i) pile.step(2.0f);  // as after one hitch after another
+    TEST_ASSERT_TRUE_MESSAGE(furthestOut() < 4.0f, seedName);
+    TEST_ASSERT_TRUE_MESSAGE(deepestOverlap() < 4.0f, seedName);
+  }
 }
 
 static void test_a_slow_screen_shows_the_same_fall() {
@@ -378,48 +470,55 @@ static void test_corners_are_the_corners() {
 }
 
 static void test_shaking_stirs_the_squares_up_like_a_snow_globe() {
-  pile.begin(watchConfig());
-  run(4.0f);
-  TEST_ASSERT_EQUAL_INT(0, above());
-  TEST_ASSERT_EQUAL_FLOAT(0.0f, pile.stir());
+  for (uint32_t seed = 1; seed <= seedCount(); ++seed) {
+    beginSeed(seed);
+    run(4.0f);
+    // Piled up at the bottom: no more than one or two perched on top reach
+    // above the middle of the screen.
+    TEST_ASSERT_TRUE_MESSAGE(above() < pile.count() / 8, seedName);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, pile.stir());
 
-  shake(1.0f);
-  TEST_ASSERT_EQUAL_FLOAT(1.0f, pile.stir());
-  run(1.0f);
-  TEST_ASSERT_TRUE(above() > pile.count() / 4);  // all over the place
-  TEST_ASSERT_TRUE(fastest() > 50.0f);           // and swirling round
+    shake(1.0f);
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, pile.stir());
+    run(1.0f);
+    TEST_ASSERT_TRUE_MESSAGE(above() > pile.count() / 8, seedName);  // all over the place
+    TEST_ASSERT_TRUE_MESSAGE(fastest() > 50.0f, seedName);           // and swirling round
+  }
 }
 
 static void test_stirred_squares_drift_back_down_and_settle() {
-  pile.begin(watchConfig());
-  run(4.0f);
-  shake(1.0f);
-  run(3.0f);
-  TEST_ASSERT_TRUE(above() > 0);  // still on their way down, seconds later
+  for (uint32_t seed = 1; seed <= seedCount(); ++seed) {
+    beginSeed(seed);
+    run(4.0f);
+    shake(1.0f);
+    run(3.0f);
+    TEST_ASSERT_TRUE_MESSAGE(above() > 0, seedName);  // still on their way down, seconds later
 
-  run(watchConfig().stirTime - 3.0f);
-  TEST_ASSERT_EQUAL_FLOAT(0.0f, pile.stir());
-  // A pile again at the bottom. Squares that landed lightly may slump once
-  // their full weight is back, and then all is still.
-  run(3.0f);
-  float x;
-  float y;
-  middle(&x, &y);
-  TEST_ASSERT_TRUE(y > 90.0f);
-  TEST_ASSERT_TRUE(fastest() < 2.0f);
-  TEST_ASSERT_TRUE(deepestOverlap() < 2.0f);
-  TEST_ASSERT_TRUE(furthestOut() < 2.0f);
+    run(watchConfig().stirTime - 3.0f);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, pile.stir());
+    // A pile again at the bottom. Squares that landed lightly may slump once
+    // their full weight is back, and then all is still.
+    run(3.0f);
+    TEST_ASSERT_TRUE_MESSAGE(pile.resting(), seedName);
+    float x;
+    float y;
+    middle(&x, &y);
+    TEST_ASSERT_TRUE_MESSAGE(y > 90.0f, seedName);
+    TEST_ASSERT_TRUE_MESSAGE(fastest() < 2.0f, seedName);
+    TEST_ASSERT_TRUE_MESSAGE(deepestOverlap() < 2.0f, seedName);
+    TEST_ASSERT_TRUE_MESSAGE(furthestOut() < 2.0f, seedName);
 
-  float sx[fx::Tumble::kMaxSquares];
-  float sy[fx::Tumble::kMaxSquares];
-  for (int i = 0; i < pile.count(); ++i) {
-    sx[i] = pile.square(i).x;
-    sy[i] = pile.square(i).y;
-  }
-  run(2.0f);
-  for (int i = 0; i < pile.count(); ++i) {
-    TEST_ASSERT_FLOAT_WITHIN(0.25f, sx[i], pile.square(i).x);
-    TEST_ASSERT_FLOAT_WITHIN(0.25f, sy[i], pile.square(i).y);
+    float sx[fx::Tumble::kMaxSquares];
+    float sy[fx::Tumble::kMaxSquares];
+    for (int i = 0; i < pile.count(); ++i) {
+      sx[i] = pile.square(i).x;
+      sy[i] = pile.square(i).y;
+    }
+    run(2.0f);
+    for (int i = 0; i < pile.count(); ++i) {
+      TEST_ASSERT_FLOAT_WITHIN_MESSAGE(0.25f, sx[i], pile.square(i).x, seedName);
+      TEST_ASSERT_FLOAT_WITHIN_MESSAGE(0.25f, sy[i], pile.square(i).y, seedName);
+    }
   }
 }
 
@@ -456,16 +555,18 @@ static void test_a_stirred_up_square_is_held_up_then_sinks_slowly() {
 }
 
 static void test_the_stirred_liquid_carries_the_squares_round() {
-  pile.begin(watchConfig());
-  pile.setPull(0.0f, 0.0f);  // nothing pulls them anywhere
-  pile.setShake(3.0f);
-  run(0.5f);
-  pile.setShake(0.0f);
-  run(1.0f);
-  TEST_ASSERT_TRUE(fastest() > 50.0f);
-  float turned = 0.0f;
-  for (int i = 0; i < pile.count(); ++i) turned += std::fabs(pile.square(i).spin);
-  TEST_ASSERT_TRUE(turned / static_cast<float>(pile.count()) > 0.3f);  // and they twirl
+  for (uint32_t seed = 1; seed <= seedCount(); ++seed) {
+    beginSeed(seed);
+    pile.setPull(0.0f, 0.0f);  // nothing pulls them anywhere
+    pile.setShake(3.0f);
+    run(0.5f);
+    pile.setShake(0.0f);
+    run(1.0f);
+    TEST_ASSERT_TRUE_MESSAGE(fastest() > 50.0f, seedName);
+    float turned = 0.0f;
+    for (int i = 0; i < pile.count(); ++i) turned += std::fabs(pile.square(i).spin);
+    TEST_ASSERT_TRUE_MESSAGE(turned / static_cast<float>(pile.count()) > 0.25f, seedName);  // and they twirl
+  }
 }
 
 static void test_the_stir_rises_with_the_shake_and_dies_away_steadily() {
@@ -515,21 +616,25 @@ static void test_a_shake_that_is_not_a_number_is_ignored() {
 }
 
 static void test_stirred_squares_never_leave_the_screen() {
-  pile.begin(watchConfig());
-  float worst = -1000.0f;
-  for (int frame = 0; frame < 60 * 3; ++frame) {
-    pile.setPull(frame % 12 < 6 ? 2.5f : -2.5f, frame % 16 < 8 ? 2.5f : -1.5f);
-    pile.setShake(4.0f);
-    pile.step(kDt);
-    const float out = furthestOut();
-    if (out > worst) worst = out;
+  for (uint32_t seed = 1; seed <= seedCount(); ++seed) {
+    beginSeed(seed);
+    float worst = -1000.0f;
+    for (int frame = 0; frame < 60 * 3; ++frame) {
+      pile.setPull(frame % 12 < 6 ? 2.5f : -2.5f, frame % 16 < 8 ? 2.5f : -1.5f);
+      pile.setShake(4.0f);
+      pile.step(kDt);
+      const float out = furthestOut();
+      if (out > worst) worst = out;
+    }
+    TEST_ASSERT_TRUE_MESSAGE(worst < 8.0f, seedName);
+    pile.setPull(0.0f, 1.0f);
+    pile.setShake(0.0f);
+    // The stir gone, and time for any slump once the squares have their
+    // weight back.
+    run(watchConfig().stirTime + 3.0f);
+    TEST_ASSERT_TRUE_MESSAGE(furthestOut() < 2.0f, seedName);
+    TEST_ASSERT_TRUE_MESSAGE(deepestOverlap() < 2.0f, seedName);
   }
-  TEST_ASSERT_TRUE(worst < 16.0f);
-  pile.setPull(0.0f, 1.0f);
-  pile.setShake(0.0f);
-  run(watchConfig().stirTime + 1.0f);
-  TEST_ASSERT_TRUE(furthestOut() < 2.0f);
-  TEST_ASSERT_TRUE(deepestOverlap() < 2.0f);
 }
 
 static void test_a_slow_screen_stirs_the_same() {
@@ -573,6 +678,7 @@ int main(int, char**) {
   RUN_TEST(test_a_square_comes_to_rest_on_the_rim);
   RUN_TEST(test_the_pile_settles_where_it_is_pulled);
   RUN_TEST(test_the_pile_comes_to_rest);
+  RUN_TEST(test_a_pile_at_rest_wakes_when_the_watch_is_turned_or_shaken);
   RUN_TEST(test_settled_squares_rest_on_each_other_not_in_each_other);
   RUN_TEST(test_the_squares_never_leave_the_screen);
   RUN_TEST(test_turning_the_watch_makes_the_squares_tumble);

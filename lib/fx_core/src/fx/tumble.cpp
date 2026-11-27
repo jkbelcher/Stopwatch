@@ -8,17 +8,46 @@ namespace {
 
 constexpr float kPi = 3.14159265f;
 
-// The longest time taken in one go. At 60 frames a second that is one go a
-// frame; a slower screen takes two or three shorter ones.
-constexpr float kLongestStep = 1.0f / 50.0f;
+// A step is taken in at least kLeastGoes goes, none longer than kLongestStep.
+// A pile settles far better in several short goes, each with a few passes
+// over the contacts, than in one long go with as many passes in all: in one
+// go of 8 passes about one pile in seven never quite settles, as the weight of
+// the top rows does not reach the bottom ones, and it takes 32 to settle them
+// all. A slower screen takes the same 4 goes, each a little longer, so a slow
+// frame does not make the next one slower still, until kLongestStep is
+// reached.
+constexpr int kLeastGoes = 4;
+constexpr float kLongestStep = 1.0f / 120.0f;
 
 // The most time one call to step() advances, so a hitch does not turn into a
 // long burst of work.
 constexpr float kMaxStep = 0.05f;
 
-// How many times a step goes over the contacts, sharing the pushes out. More
+// How many times a go goes over the contacts, sharing the pushes out. More
 // makes a deep pile firmer and costs more.
-constexpr int kIterations = 8;
+constexpr int kIterations = 4;
+
+// How many more times a go goes over the contacts after something has
+// bounced, so that a bounce does not knock a square into another or through
+// the rim. A go with no bounce, as in a pile at rest, skips them.
+constexpr int kReboundIterations = 4;
+
+// A pile that has come to rest is put to sleep: held still, and not worked
+// out at all, until the watch is turned or shaken. Awake, a settled pile can
+// sway very slightly for a long time, and now and then slump. It sleeps once
+// no corner has moved faster than kSleepSpeed, in pixels a second, for
+// kSleepTime seconds, and wakes when the pull has changed by more than
+// kWakePull, in g, since it fell asleep: more than the sensor's noise, and
+// less than any tilt that could make it slide.
+constexpr float kSleepSpeed = 4.0f;
+constexpr float kSleepTime = 0.5f;
+constexpr float kWakePull = 0.05f;
+
+// A corner this close to the rim, in pixels, touches it already, and is let
+// move no further than up to it. Without that a corner only touches once it
+// is past the rim, and a square knocked hard toward it, by the pull or by its
+// neighbours, can sink half its side through before it is pushed back.
+constexpr float kRimMargin = 16.0f;
 
 // Squares that touch are left sunk this far into each other, in pixels, so
 // that a square at rest keeps touching what it rests on from step to step.
@@ -141,6 +170,8 @@ void Tumble::begin(const TumbleConfig& config, uint32_t seed) {
   lastH_ = 0.0f;
 
   random_ = random;
+  asleep_ = false;
+  calm_ = 0.0f;
   steadyX_ = pullX_;
   steadyY_ = pullY_;
   shake_ = 0.0f;
@@ -256,7 +287,8 @@ void Tumble::corners(int index, float inset, float out[8]) const {
 void Tumble::step(float dt) {
   if (!(dt > 0.0f)) return;
   if (dt > kMaxStep) dt = kMaxStep;
-  const int goes = static_cast<int>(std::ceil(dt / kLongestStep));
+  int goes = static_cast<int>(std::ceil(dt / kLongestStep));
+  if (goes < kLeastGoes) goes = kLeastGoes;
   const float h = dt / static_cast<float>(goes);
   for (int i = 0; i < goes; ++i) subStep(h);
 }
@@ -285,6 +317,15 @@ void Tumble::subStep(float h) {
   const float follow = 1.0f - std::exp(-h / kSteadyTime);
   steadyX_ += (pullX_ - steadyX_) * follow;
   steadyY_ += (pullY_ - steadyY_) * follow;
+
+  const bool shaken = stir_ > 0.0f || shake_ > kShakeThreshold;
+  if (asleep_) {
+    const bool turned = std::fabs(pullX_ - restPullX_) + std::fabs(pullY_ - restPullY_) > kWakePull;
+    if (!shaken && !turned) return;
+    asleep_ = false;
+    calm_ = 0.0f;
+  }
+
   const float held = 1.0f - weight;
   const float gx = (pullX_ - steadyX_ * held) * config_.gravity * h;
   const float gy = (pullY_ - steadyY_ * held) * config_.gravity * h;
@@ -316,24 +357,42 @@ void Tumble::subStep(float h) {
     bodies_[i].sin = std::sin(s.angle);
   }
 
-  findContacts();
+  findContacts(h);
   prepare(h);
   for (int i = 0; i < kIterations; ++i) solve();
+  if (rebound()) {
+    for (int i = 0; i < kReboundIterations; ++i) solve();
+  }
   remember();
   lastH_ = h;
 
   bool sound = true;
+  const float reach = half_ * 1.41422f;  // from a square's middle to a corner
+  float fastest = 0.0f;
   for (int i = 0; i < count_; ++i) {
     Square& s = squares_[i];
     s.vx = clampTo(s.vx, kMaxSpeed);
     s.vy = clampTo(s.vy, kMaxSpeed);
     s.spin = clampTo(s.spin, kMaxSpin);
+    const float speed = std::fabs(s.vx) + std::fabs(s.vy) + std::fabs(s.spin) * reach;
+    if (speed > fastest) fastest = speed;
     s.x += (s.vx + bodies_[i].easeX) * h;
     s.y += (s.vy + bodies_[i].easeY) * h;
     s.angle += (s.spin + bodies_[i].easeSpin) * h;
     if (s.angle > kPi) s.angle -= 2.0f * kPi;
     if (s.angle < -kPi) s.angle += 2.0f * kPi;
     if (!std::isfinite(s.x + s.y + s.angle)) sound = false;
+  }
+  calm_ = (!shaken && fastest < kSleepSpeed) ? calm_ + h : 0.0f;
+  if (calm_ >= kSleepTime) {
+    asleep_ = true;
+    restPullX_ = pullX_;
+    restPullY_ = pullY_;
+    for (int i = 0; i < count_; ++i) {
+      squares_[i].vx = 0.0f;
+      squares_[i].vy = 0.0f;
+      squares_[i].spin = 0.0f;
+    }
   }
   // Should the sums ever go wrong, start again rather than draw nonsense.
   if (!sound) {
@@ -345,13 +404,13 @@ void Tumble::subStep(float h) {
   }
 }
 
-void Tumble::findContacts() {
+void Tumble::findContacts(float h) {
   contactCount_ = 0;
   memoryCursor_ = 0;
   // Two squares further apart than two half-diagonals cannot touch.
   const float reach2 = 8.0f * half_ * half_;
   for (int a = 0; a < count_; ++a) {
-    touchRim(a);
+    touchRim(a, h);
     const Square& sa = squares_[a];
     for (int b = a + 1; b < count_; ++b) {
       const float dx = squares_[b].x - sa.x;
@@ -363,12 +422,16 @@ void Tumble::findContacts() {
 
 // The rim curves round the squares, so the part of a square that reaches
 // furthest out is always a corner: a square touches the rim where a corner
-// is at or beyond it.
-void Tumble::touchRim(int a) {
+// is at or beyond it, or within kRimMargin of it, or heading out fast enough
+// to get there within the step. A corner short of the rim touches it with
+// the gap it has left, which it may close but not go past.
+void Tumble::touchRim(int a, float h) {
   const Square& s = squares_[a];
   const float dx = s.x - centreX_;
   const float dy = s.y - centreY_;
-  const float clear = rim_ - half_ * 1.41422f;
+  const float reach = half_ * 1.41422f;  // from its middle to a corner
+  const float travel = (std::fabs(s.vx) + std::fabs(s.vy) + std::fabs(s.spin) * reach) * h;
+  const float clear = rim_ - reach - travel - kRimMargin;
   if (clear > 0.0f && dx * dx + dy * dy < clear * clear) return;
 
   const float ux = bodies_[a].cos * half_;
@@ -381,9 +444,15 @@ void Tumble::touchRim(int a) {
     const float rx = px - centreX_;
     const float ry = py - centreY_;
     const float distance = std::sqrt(rx * rx + ry * ry);
-    if (distance >= rim_ && distance > 0.0f) {
-      addContact(a, -1, k, px, py, rx / distance, ry / distance, distance - rim_);
+    if (!(distance > 0.0f)) continue;
+    const float nx = rx / distance;
+    const float ny = ry / distance;
+    const float gap = rim_ - distance;
+    if (gap > kRimMargin) {
+      const float out = (s.vx - s.spin * (py - s.y)) * nx + (s.vy + s.spin * (px - s.x)) * ny;
+      if (out * h <= gap) continue;
     }
+    addContact(a, -1, k, px, py, nx, ny, -gap);
   }
 }
 
@@ -542,13 +611,19 @@ void Tumble::prepare(float h) {
     c.massN = 1.0f / kn;
     c.massT = 1.0f / kt;
 
-    c.ease = c.overlap > kSlop ? kCorrection * (c.overlap - kSlop) / h : 0.0f;
+    // Short of the rim, a corner may close the gap within the step and no
+    // more, whether by moving or by being eased out of another square.
+    c.bias = c.overlap < 0.0f ? c.overlap / h : 0.0f;
+    c.ease = c.overlap > kSlop ? kCorrection * (c.overlap - kSlop) / h : c.bias;
     if (c.ease > kMaxEaseSpeed) c.ease = kMaxEaseSpeed;
     const float closing = -(dvx * c.nx + dvy * c.ny);
-    c.bounce = closing > kBounceSpeed ? config_.bounce * closing : 0.0f;
+    c.bounces = closing > kBounceSpeed;
 
     c.pushN *= carry;
     c.pushT *= carry;
+    c.carried = c.pushN;
+    c.leastN = 0.0f;
+    c.bounced = 0.0f;
   }
 
   for (int i = 0; i < contactCount_; ++i) {
@@ -569,9 +644,9 @@ void Tumble::prepare(float h) {
 }
 
 // One pass over the contacts. At each, pushes the two apart just hard enough
-// to stop them closing, or to bounce them, never pulling them together, and
-// drags against their sliding by no more than the grip allows. Then does the
-// same again with the movement that works an overlap out.
+// to stop them closing, never pulling them together, and drags against their
+// sliding by no more than the grip allows. Then does the same again with the
+// movement that works an overlap out. Bouncing is left to rebound().
 void Tumble::solve() {
   const float grip = config_.friction;
   for (int i = 0; i < contactCount_; ++i) {
@@ -589,9 +664,9 @@ void Tumble::solve() {
     }
 
     // Apart.
-    float push = c.massN * (c.bounce - (dvx * c.nx + dvy * c.ny));
+    float push = c.massN * (c.bias - (dvx * c.nx + dvy * c.ny));
     float total = c.pushN + push;
-    if (total < 0.0f) total = 0.0f;
+    if (total < c.leastN) total = c.leastN;
     push = total - c.pushN;
     c.pushN = total;
     float px = push * c.nx;
@@ -659,10 +734,53 @@ void Tumble::solve() {
   }
 }
 
+// The bounce. solve() works the contacts out as if nothing bounced, each one
+// stopping whatever was closing on it. Then each that was hit hard pushes back
+// with `bounce` times the push it took to stop the landing. Pushing back by a
+// share of that push, rather than aiming for a speed apart, keeps a square
+// squeezed between two others from being shot out of the pile: a speed apart
+// at two places that face almost opposite ways can only be had by moving very
+// fast the third way, and that would make energy out of nothing. Says whether
+// anything bounced.
+bool Tumble::rebound() {
+  const float share = config_.bounce;
+  if (!(share > 0.0f)) return false;
+  bool any = false;
+  for (int i = 0; i < contactCount_; ++i) {
+    Contact& c = contacts_[i];
+    if (!c.bounces) continue;
+    float landing = c.pushN - c.carried;  // this step's push, over the step before's
+    if (!(landing > 0.0f)) continue;
+    float push = share * landing;
+    // A corner stopped short of the rim was only kept from going past it, and
+    // is still closing the gap. It bounces from the whole landing, and from
+    // where it is, as it would have from the rim.
+    if (c.overlap < 0.0f) push -= (1.0f + share) * c.massN * c.bias;
+    c.pushN += push;
+    c.leastN = c.pushN;  // the passes that follow may not take the bounce back
+    c.bounced = push;
+    any = true;
+    const float px = push * c.nx;
+    const float py = push * c.ny;
+    Square& sa = squares_[c.a];
+    sa.vx -= px;
+    sa.vy -= py;
+    sa.spin -= invInertia_ * (c.rax * py - c.ray * px);
+    if (c.b >= 0) {
+      Square& sb = squares_[c.b];
+      sb.vx += px;
+      sb.vy += py;
+      sb.spin += invInertia_ * (c.rbx * py - c.rby * px);
+    }
+  }
+  return any;
+}
+
 void Tumble::remember() {
   for (int i = 0; i < contactCount_; ++i) {
     memory_[i].key = contacts_[i].key;
-    memory_[i].pushN = contacts_[i].pushN;
+    // Without the bounce, or the next step would bounce again from it.
+    memory_[i].pushN = contacts_[i].pushN - contacts_[i].bounced;
     memory_[i].pushT = contacts_[i].pushT;
   }
   memoryCount_ = contactCount_;

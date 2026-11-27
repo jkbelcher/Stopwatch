@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "fx/color.h"
+#include "platform/Platform.h"
 
 namespace {
 
@@ -18,6 +19,8 @@ constexpr float kLastHue = 0.93f;
 }  // namespace
 
 void TumblePattern::begin(int width, int height) {
+  platform::waitForJob();  // a step from the last time it showed may still be running
+  shown_ = 0;
   const float scale = (width < height ? width : height) / kWatchSize;
 
   fx::TumbleConfig config;
@@ -39,18 +42,29 @@ void TumblePattern::begin(int width, int height) {
   }
 }
 
+void TumblePattern::stepPile(void* pattern) {
+  auto* self = static_cast<TumblePattern*>(pattern);
+  self->pile_.step(self->step_);
+}
+
 void TumblePattern::render(M5Canvas& canvas, const FrameInfo& frame) {
+  // The step started last frame has to be done before the pile is read or
+  // told anything new.
+  platform::waitForJob();
+  shown_ = pile_.count();
+  for (int i = 0; i < shown_; ++i) pile_.corners(i, inset_, corners_[i]);
+
   // What lies along z presses the squares against the glass and moves nothing
   // in the plane of the screen, but shaking the watch along it still stirs
   // them up.
   pile_.setPull(frame.gravity.x, frame.gravity.y);
   pile_.setShake(shake_.update(frame.dt, frame.gravity));
-  pile_.step(frame.dt);
+  step_ = frame.dt;
+  platform::startJob(stepPile, this);
 
   canvas.fillScreen(TFT_BLACK);
-  for (int i = 0; i < pile_.count(); ++i) {
-    float c[8];
-    pile_.corners(i, inset_, c);
+  for (int i = 0; i < shown_; ++i) {
+    const float* c = corners_[i];
     int x[4];
     int y[4];
     for (int k = 0; k < 4; ++k) {

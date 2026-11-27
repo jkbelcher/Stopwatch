@@ -2,6 +2,9 @@
 // environment.
 #include <M5Unified.h>
 #include <Preferences.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
+#include <freertos/task.h>
 
 #include <cstdarg>
 #include <cstdio>
@@ -32,6 +35,24 @@ void onChunkFilled(void*, void* data, size_t length) {
   auto* chunk = static_cast<int16_t*>(data);
   micQueue.write(chunk, length);  // dropped if the app has fallen far behind
   M5.Mic.record(chunk, length);   // at the rate capture is already running at
+}
+
+// startJob() hands the job to a task on the other core and gives jobStart;
+// the task runs it and gives jobDone, which waitForJob() takes. The
+// semaphores also make sure each core sees what the other wrote.
+TaskHandle_t jobTask = nullptr;
+SemaphoreHandle_t jobStart = nullptr;
+SemaphoreHandle_t jobDone = nullptr;
+void (*jobToRun)(void*) = nullptr;
+void* jobContext = nullptr;
+bool jobRunning = false;
+
+void runJobs(void*) {
+  for (;;) {
+    xSemaphoreTake(jobStart, portMAX_DELAY);
+    jobToRun(jobContext);
+    xSemaphoreGive(jobDone);
+  }
 }
 
 }  // namespace
@@ -162,6 +183,39 @@ void logf(const char* format, ...) {
   vsnprintf(line, sizeof(line), format, args);
   va_end(args);
   M5.Log.printf("%s\n", line);
+}
+
+void startJob(void (*job)(void*), void* context) {
+  waitForJob();
+  static bool noTask = false;
+  if (jobTask == nullptr && !noTask) {
+    jobStart = xSemaphoreCreateBinary();
+    jobDone = xSemaphoreCreateBinary();
+    // The app runs on one core (core 1, the Arduino default); the jobs go on
+    // the other, at the app's own priority.
+    const BaseType_t otherCore = xPortGetCoreID() == 0 ? 1 : 0;
+    if (jobStart != nullptr && jobDone != nullptr) {
+      xTaskCreatePinnedToCore(runJobs, "jobs", 8192, nullptr, uxTaskPriorityGet(nullptr), &jobTask, otherCore);
+    }
+    if (jobTask == nullptr) {
+      noTask = true;
+      logf("could not start a task for jobs, so they run in line");
+    }
+  }
+  if (jobTask == nullptr) {
+    job(context);
+    return;
+  }
+  jobToRun = job;
+  jobContext = context;
+  jobRunning = true;
+  xSemaphoreGive(jobStart);
+}
+
+void waitForJob() {
+  if (!jobRunning) return;
+  xSemaphoreTake(jobDone, portMAX_DELAY);
+  jobRunning = false;
 }
 
 }  // namespace platform

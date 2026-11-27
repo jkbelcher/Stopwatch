@@ -104,4 +104,15 @@ void delay(uint32_t ms);
 // printf-style logging: USB serial on the device, stdout in the simulator.
 void logf(const char* format, ...) __attribute__((format(printf, 1, 2)));
 
+// Work that runs alongside the app, as Tumble's physics does while the frame
+// before is drawn and sent to the panel. One job at a time: startJob() waits
+// for any job still running first. Nothing the job uses may be touched until
+// waitForJob() has returned, which it does at once if no job is running.
+//   device: on the ESP32-S3's second core, which the app otherwise leaves
+//           idle.
+//   sim:    at once, inside startJob(), so runs and screenshots come out the
+//           same every time.
+void startJob(void (*job)(void*), void* context);
+void waitForJob();
+
 }  // namespace platform

@@ -376,4 +376,8 @@ void logf(const char* format, ...) {
   std::fflush(stdout);
 }
 
+void startJob(void (*job)(void*), void* context) { job(context); }
+
+void waitForJob() {}
+
 }  // namespace platform

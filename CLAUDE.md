@@ -8,6 +8,7 @@ with PlatformIO. The same app also runs in a desktop simulator.
 | Task | Command |
 |---|---|
 | Run host unit tests | `pio test -e test` |
+| Try Tumble's tests from more seeds | `TUMBLE_SEEDS=200 pio test -e test -f test_tumble` |
 | Build the simulator | `pio run -e sim` |
 | Run the simulator | `pio run -e sim -t exec` |
 | Save a simulator frame as an image | `tools/shot.sh <pattern-index> [frame]` |
@@ -102,6 +103,12 @@ screenshot shows them reacting and does not depend on the room. Set
   no dependency on the display object.
 - Put anything testable without a screen (maths, colour, timing, signal
   processing) in `lib/` and give it a unit test.
+- Many bodies knocking into each other, as in Tumble's pile, are chaotic: the
+  slightest difference in rounding sends them somewhere else, and Linux, macOS
+  and the watch all round differently. A test of such a simulation must hold
+  for any seed, not just the one it tries, or it passes on one computer and
+  fails in CI. Try several seeds in the test, and many more
+  (`TUMBLE_SEEDS=200`) after changing the physics.
 - To add a pattern: create `src/patterns/<Name>Pattern.h/.cpp` implementing
   `Pattern`, then add it in `src/patterns/registry.cpp`.
 - Touch never switches patterns; only the buttons do (the arrow keys in the
@@ -144,6 +151,13 @@ screenshot shows them reacting and does not depend on the room. Set
   settled in one place, `readGravity` in `platform/device/`. To react to a
   shake rather than a tilt, feed `FrameInfo::gravity` to an `fx::ShakeMeter`
   (`fx/shake.h`), as Tumble does.
+- Work that takes a good share of a frame and draws nothing, like Tumble's
+  physics, can run on the watch's second core while this one draws:
+  `platform::startJob` and `platform::waitForJob`. The app uses only one
+  core, and a frame then takes as long as the slower of the two jobs rather
+  than both together. Wait for the job before touching anything it uses, as
+  `TumblePattern` does at the start of `begin()` and `render()`. The
+  simulator runs the job at once, inside `startJob`.
 - C++17. No exceptions or RTTI in device code. No heap allocation per frame.
 
 ## Hardware
