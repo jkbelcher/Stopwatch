@@ -96,6 +96,70 @@ const MazeLevel kLevels[] = {
         "            O            ",
         "                         ",
     }},
+    // 4: a hedge maze round a courtyard. The goal is in the courtyard, inside
+    // a cross of four holes that the marble can only slip between diagonally.
+    // The way there winds down the right-hand side, and a hole in the inside
+    // corner of most turns makes the marble take each one wide. The way left
+    // from the start, like every other dead end, ends in a hole.
+    {{
+        "    #       #       #    ",
+        "    #       #       #    ",
+        "    #     S #       #    ",
+        "    #       #       #    ",
+        "#####   #   #   #   #####",
+        "        #  O O  #  O     ",
+        "        #       #        ",
+        "        #       #        ",
+        "    #################    ",
+        "        #       #        ",
+        "       O#   O   #        ",
+        "        #       #  O     ",
+        "######### O G O #   #####",
+        "  O #           #  O     ",
+        "    #       O   #        ",
+        "    #  O        #    O   ",
+        "    #   #############    ",
+        "       O  O     #        ",
+        "                #        ",
+        "             O  #  O     ",
+        "#########   #   #   #####",
+        "    # O     #       #    ",
+        "    #       #       #    ",
+        "    #       #       #    ",
+        "    #       #       #    ",
+    }},
+    // 5: a maze of false doors. The marble starts in the middle, two cells
+    // above the goal, and every short way there is through a doorway with a
+    // hole in it. The way round goes up the left side, across the top and
+    // down the right, past more plugged doors where an overshoot would carry
+    // the marble, and through narrow zigzags between holes.
+    {{
+        "    #           #   #    ",
+        "    #       O   #   #    ",
+        "    #           #   #    ",
+        "    # O         #   #    ",
+        "#########   #   #   #####",
+        "            #       #    ",
+        "            #       #O   ",
+        "            #       #    ",
+        "    #####   # O #   #    ",
+        "            #   #  O     ",
+        " O  O       #   #        ",
+        "            #   #    O   ",
+        "    # O #####   #####    ",
+        "    #                    ",
+        "   O#     S     O        ",
+        "    #  O                 ",
+        "    #   ##### O #   #####",
+        "     O  #  O    #        ",
+        "        #       #O       ",
+        "        #O      #        ",
+        "##### O #   #   #   #####",
+        "    #       #  O    #    ",
+        "    #     G #       #    ",
+        "    #       #       #    ",
+        "    #       #       #    ",
+    }},
 };
 
 constexpr int kLevelCount = static_cast<int>(sizeof(kLevels) / sizeof(kLevels[0]));

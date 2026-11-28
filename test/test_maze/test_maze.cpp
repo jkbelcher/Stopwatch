@@ -150,7 +150,22 @@ static void test_a_level_without_a_start_starts_in_the_middle() {
   TEST_ASSERT_EQUAL_FLOAT(12.5f, board.start().y);
 }
 
-static void test_there_are_three_levels() { TEST_ASSERT_EQUAL_INT(3, fx::mazeLevelCount()); }
+static void test_there_are_five_levels() { TEST_ASSERT_EQUAL_INT(5, fx::mazeLevelCount()); }
+
+// MazeBoard keeps at most kMaxHoles holes and leaves the rest out, which
+// would quietly make a level easier.
+static void test_every_hole_in_every_level_is_kept() {
+  fx::MazeBoard board;
+  for (int i = 0; i < fx::mazeLevelCount(); ++i) {
+    const fx::MazeLevel& level = fx::mazeLevel(i);
+    int written = 0;
+    for (const char* row : level.rows) {
+      for (int col = 0; col < fx::kMazeTiles && row[col] != '\0'; ++col) written += row[col] == 'O';
+    }
+    board.load(level);
+    TEST_ASSERT_EQUAL_INT(written, board.holeCount());
+  }
+}
 
 static void test_every_level_starts_clear_and_can_be_finished() {
   const fx::MazeConfig config;
@@ -182,7 +197,7 @@ static void test_a_new_game_starts_on_the_first_level_with_every_marble() {
   fx::MarbleMaze game;
   TEST_ASSERT_EQUAL_INT(0, game.level());
   TEST_ASSERT_EQUAL_INT(3, game.marbles());
-  TEST_ASSERT_EQUAL_INT(3, game.levelCount());
+  TEST_ASSERT_EQUAL_INT(5, game.levelCount());
   TEST_ASSERT_TRUE(game.phase() == fx::MarbleMaze::Phase::Ready);
   TEST_ASSERT_EQUAL_FLOAT(game.board().start().x, game.x());
   TEST_ASSERT_EQUAL_FLOAT(game.board().start().y, game.y());
@@ -444,7 +459,8 @@ int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_board_reads_walls_holes_start_and_goal);
   RUN_TEST(test_a_level_without_a_start_starts_in_the_middle);
-  RUN_TEST(test_there_are_three_levels);
+  RUN_TEST(test_there_are_five_levels);
+  RUN_TEST(test_every_hole_in_every_level_is_kept);
   RUN_TEST(test_every_level_starts_clear_and_can_be_finished);
   RUN_TEST(test_each_level_has_more_holes_than_the_last);
   RUN_TEST(test_a_new_game_starts_on_the_first_level_with_every_marble);

@@ -8,11 +8,11 @@
 
 // A wooden labyrinth in a round frame. Held flat, face up, the watch is the
 // board: tilt it to roll the steel marble to the gold goal without letting it
-// drop into a hole. There are three levels and three marbles; the frame shows
+// drop into a hole. There are five levels and three marbles; the frame shows
 // the level at the top and the marbles left at the bottom. Held any other way
 // the board dims and a spirit level shows how to get it flat again. A tap
 // pauses, so the watch can be put down, and another tap goes on. Finishing
-// the third level puts the marble on top of a podium, where it is crowned
+// the last level puts the marble on top of a podium, where it is crowned
 // under spotlights and confetti; a tap after that starts again.
 class MarbleMazePattern : public Pattern {
  public:
