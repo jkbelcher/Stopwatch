@@ -137,6 +137,7 @@ int main(int, char**) {
   // T, F, G and H tilt it while it is. They are mapped before the window
   // opens, since the window's own thread reads the mapping.
   lgfx::Panel_sdl::addKeyCodeMapping(SDLK_s, sim::kPinShake);
+  lgfx::Panel_sdl::addKeyCodeMapping(SDLK_d, sim::kPinDance);
   lgfx::Panel_sdl::addKeyCodeMapping(SDLK_SPACE, sim::kPinFlat);
   lgfx::Panel_sdl::addKeyCodeMapping(SDLK_t, sim::kPinTiltUp);
   lgfx::Panel_sdl::addKeyCodeMapping(SDLK_f, sim::kPinTiltLeft);

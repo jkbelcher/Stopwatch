@@ -235,6 +235,12 @@ bool micStart(uint32_t sampleRate) {
 
   if (!wantDemoBeat()) {
     if (openMicrophone(sampleRate)) return true;
+    // A live calibration run should never score the demo loop by accident.
+    const char* choice = std::getenv("STOPWATCH_MIC");
+    if (choice && std::strcmp(choice, "real") == 0) {
+      logf("microphone unavailable (%s)", SDL_GetError());
+      return false;
+    }
     logf("no microphone to listen to (%s), so playing the demo beat", SDL_GetError());
   }
   demoBeat.emplace(sampleRate);
@@ -352,6 +358,13 @@ bool readGravity(fx::Vec3* gravity) {
     return shakeTo > shakeFrom;
   }();
   const float seconds = static_cast<float>(static_cast<uint32_t>(lgfx::millis()) - startMs) * 0.001f;
+  // Hold D for a regular bounce. Feed the accelerometer input, leaving
+  // detection and scoring identical to the device.
+  if (!lgfx::gpio_in(sim::kPinDance)) {
+    const float phase = 2.0f * 3.14159265f * 2.0f * seconds;
+    gravity->x += 0.16f * std::cos(phase);
+    gravity->y += 0.34f * std::sin(phase);
+  }
   const bool shaking = !lgfx::gpio_in(sim::kPinShake) || (shakeAsked && seconds >= shakeFrom && seconds < shakeTo);
   if (shaking) {
     // About as hard as a hand shakes a watch: side to side, and up and down,

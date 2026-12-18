@@ -21,6 +21,8 @@ jobs:
         run: pio test -e test
       - name: Build simulator
         run: pio run -e sim
+      - name: Check Fun Meter on both canvas sizes
+        run: PLATFORMIO_BUILD_DIR="$PWD/.pio/build" ./tools/fun-meter/check.sh
       - name: Render one frame headless
         env:
           SDL_VIDEODRIVER: dummy

@@ -16,5 +16,6 @@ constexpr uint8_t kPinTiltUp = 42;
 constexpr uint8_t kPinTiltLeft = 43;
 constexpr uint8_t kPinTiltDown = 44;
 constexpr uint8_t kPinTiltRight = 45;
+constexpr uint8_t kPinDance = 46;  // D, a steady bounce at the demo track's tempo.
 
 }  // namespace sim

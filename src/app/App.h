@@ -85,6 +85,7 @@ class App {
   fx::TapDetector nameTap_;    // taps on a Name pattern
   char name_[fx::kMaxNameLength + 1] = "";  // set in begin(); never empty after it
   fx::AudioAnalyzer audio_;
+  size_t audioFill_ = 0;  // samples since the last complete microphone block
   bool listening_ = false;     // the microphone is running
   bool micMissing_ = false;    // the pattern wants it, but it would not start
   Pattern* pattern_ = nullptr;

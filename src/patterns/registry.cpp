@@ -9,6 +9,7 @@
 #include "patterns/StarFieldPattern.h"
 #include "patterns/TumblePattern.h"
 #include "patterns/VuMeterPattern.h"
+#include "patterns/partypack/FunMeterPattern.h"
 
 const std::vector<Pattern*>& allPatterns() {
   static OrbitsPattern orbits;
@@ -20,6 +21,7 @@ const std::vector<Pattern*>& allPatterns() {
   static NamePlinkoPattern namePlinko;
   static TumblePattern tumble;
   static MarbleMazePattern marbleMaze;
+  static FunMeterPattern funMeter;
 
   static const std::vector<Pattern*> patterns = {
       &orbits,
@@ -31,6 +33,7 @@ const std::vector<Pattern*>& allPatterns() {
       &namePlinko,
       &tumble,
       &marbleMaze,
+      &funMeter,
   };
   return patterns;
 }

@@ -66,6 +66,10 @@ class Pattern {
   // Whether the pattern wants the microphone on while it is showing.
   virtual bool usesAudio() const { return false; }
 
+  // Optional fixed-duration audio updates for patterns that detect short
+  // sounds. Called on the app thread, zero or more times before render().
+  virtual void audioBlock(float, const fx::AudioAnalyzer&) {}
+
   // Whether the pattern wants the motion sensor read while it is showing.
   virtual bool usesMotion() const { return false; }
 
